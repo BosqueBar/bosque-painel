@@ -81,12 +81,20 @@ export function exportarConfigurado(env) { return !!(env.EXPORTAR_URL && env.EXP
 
 export async function enviarParaPlanilha(env, db, dias) {
   if (!exportarConfigurado(env)) return { ok: false, erro: 'Falta configurar EXPORTAR_URL e EXPORTAR_CHAVE na Cloudflare.' };
-  const noites = [], ignoradasConf = [];
+  const noites = [], ignoradasConf = [], barComFalha = [];
   for (const dia of dias) {
     const r = await db.sel('pt_painel', { select: 'dados', noite: 'eq.' + dia });
     const conf = await lerConferido(db, dia);
     if (conf.zig && conf.sympla && conf.bar) { ignoradasConf.push(dia); continue; } // noite conferida: a planilha não recebe mais nada dela
-    if (r && r[0] && r[0].dados) noites.push(aplicarConferido(linhaParaPlanilha(r[0].dados), conf));
+    if (r && r[0] && r[0].dados) {
+      const linha = aplicarConferido(linhaParaPlanilha(r[0].dados), conf);
+      // Bar (Zig) com falha na última leitura (ex.: token inválido): o valor guardado é parcial, então a planilha NÃO recebe as colunas do bar dessa noite (mantém o que já tem).
+      try {
+        const fb = await db.sel('pt_fontes', { select: 'erro', noite: 'eq.' + dia, fonte: 'eq.zig_bar' });
+        if (fb && fb[0] && fb[0].erro) { for (const k of Object.keys(linha)) if (k.startsWith('faturamento_bar') || k.startsWith('consumo') || k.startsWith('ticket_medio_bar')) delete linha[k]; barComFalha.push(dia); }
+      } catch (e) { /* sem checagem: segue */ }
+      noites.push(linha);
+    }
   }
   if (!noites.length) return { ok: true, gravadas: [], aviso: ignoradasConf.length ? 'noites conferidas, nada enviado: ' + ignoradasConf.join(', ') : 'nenhuma noite com painel guardado' };
   let resp, texto;
@@ -95,6 +103,7 @@ export async function enviarParaPlanilha(env, db, dias) {
     texto = await resp.text();
   } catch (e) { return { ok: false, erro: 'não consegui falar com o Apps Script: ' + ((e && e.message) || e) }; }
   let j; try { j = JSON.parse(texto); } catch (e) { return { ok: false, erro: 'o Apps Script não respondeu como esperado (confira se a implantação está como "Qualquer pessoa" e se foi publicada uma nova versão). Status ' + resp.status }; }
+  if (barComFalha.length && j && typeof j === 'object') j.bar_nao_enviado_por_falha = barComFalha;
   return j;
 }
 
