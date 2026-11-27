@@ -333,6 +333,21 @@ async function admin(request, url, env, db, p) {
     await db.ins('pt_config', [{ chave: 'conferido_' + dia, valor: JSON.stringify(v), atualizado_em: new Date().toISOString() }], { upsert: true, conflito: 'chave' });
     return json({ ok: true, dia, conferido: v });
   }
+  if (rota === 'reler-fontes' && request.method === 'POST') { // "Ler as fontes agora": relê a noite exibida (todas as fontes) e as duas noites anteriores (bar e porta), respeitando "conferido"
+    const cal = await calendarioDb(db);
+    const { hoje, agora } = await noiteAtual(db);
+    const alvo = hoje || agora;
+    const dias = [alvo].concat(noitesAnteriores(agoraBR().dia, cal, 2).filter((d) => d !== alvo));
+    const resumo = {};
+    for (const d of dias) {
+      const conf = await lerConferido(db, d);
+      const todas = d === alvo ? ['sympla', 'zig_ingressos', 'zig_bar', 'ugo'] : ['zig_ingressos', 'zig_bar'];
+      const fontes = todas.filter((f) => !(f === 'sympla' && conf.sympla) && !(f === 'zig_ingressos' && conf.zig) && !(f === 'zig_bar' && conf.bar));
+      if (!fontes.length) { resumo[d] = 'conferida: não relida'; continue; }
+      try { await coletarNoite(env, db, d, { forcar: true, fontes }); resumo[d] = 'lida'; } catch (e) { resumo[d] = String((e && e.message) || e).slice(0, 120); }
+    }
+    return json({ ok: true, noites: resumo });
+  }
   if (rota === 'exportar' && request.method === 'POST') { // "Enviar agora para a planilha": usa o que já está guardado, sem reler as fontes
     const hoje = agoraBR().dia, cal = await calendarioDb(db);
     const dias = Array.isArray(b.dias) && b.dias.length ? b.dias.filter((d) => DATA.test(String(d))).slice(0, 10) : noitesParaRefazer(hoje, cal, agoraBR().min, false);

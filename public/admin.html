@@ -517,8 +517,10 @@ async function abaSaude() {
     return '<tr><td>' + NOME[k] + '</td><td>' + estado + '</td><td>' + (m === null ? 'nunca' : 'há ' + m + ' min') + (f.erro ? '<br><span style="color:#B3261E">' + esc(f.erro) + '</span>' : '') + '</td></tr>';
   }).join('');
   el().innerHTML = '<div class="card"><p class="b-st">Fontes da noite ' + dataBR(j.noite) + (j.ao_vivo ? ' (ao vivo)' : ' (fora do horário de evento)') + '</p><table class="t"><tr><th>Fonte</th><th>Estado</th><th>Última leitura</th></tr>' + linhas + '</table>' +
+    '<button class="bt sec" id="bt-reler" style="margin-top:12px">Ler as fontes agora</button><div id="res-reler" style="font-size:13px;margin-top:8px"></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">Durante o evento, a fonte fica "atrasada" se passar de 3 minutos sem ler (antes da abertura, a leitura é a cada 30 minutos). Se a Zig aparecer em falha na segunda, é só colar o token novo.</p></div>' + cartaoSympla(j.noite) + cartaoPlanilha(j.exportacao) + '<div class="card" style="margin-top:12px" id="cartao-conf"><p class="b-st">Conferido nos sistemas</p><p style="font-size:13px;color:var(--text-muted);margin:0">Carregando…</p></div>';
   document.getElementById('bt-exportar').onclick = enviarPlanilha;
+  document.getElementById('bt-reler').onclick = relerFontes;
   carregarConferencia();
   document.getElementById('bt-sy-ver').onclick = verEventosSympla;
   document.getElementById('bt-sy-var').onclick = varreduraApi;
@@ -587,6 +589,14 @@ async function carregarConferencia() {
       };
     });
   } catch (e) { box.innerHTML = '<p class="b-st">Conferido nos sistemas</p><p style="font-size:13px;color:#B3261E">' + esc(e.message || 'Falhou.') + '</p>'; }
+}
+async function relerFontes() {
+  const box = document.getElementById('res-reler'); box.textContent = 'Lendo… (pode levar até um minuto)';
+  try {
+    const r = await chamar('POST', '/api/admin/reler-fontes', {});
+    box.innerHTML = 'Pronto: ' + Object.keys(r.noites || {}).map(function (d) { return dataBR(d) + ' (' + esc(r.noites[d]) + ')'; }).join(', ') + '. Atualizando…';
+    setTimeout(abaSaude, 1200);
+  } catch (e) { box.innerHTML = '<span style="color:#B3261E">' + esc(e.message || 'Falhou.') + '</span>'; }
 }
 async function enviarPlanilha() {
   const box = document.getElementById('res-exportar'); box.textContent = 'Enviando…';
