@@ -6,7 +6,7 @@ import { somarDias } from './util.js';
 import { converterLinha } from './historico.js';
 import { noitesParaRefazer, noitesAnteriores, lerConferido, enviarParaPlanilha, exportarConfigurado } from './exportar.js';
 import { eventosDaData, idsGuardados , varreduraSympla } from './fontes/sympla.js';
-import { coletarNoite } from './coletor.js';
+import { coletarNoite, consolidarNoite } from './coletor.js';
 
 const json = (obj, status, extra) => new Response(JSON.stringify(obj), {
   status: status || 200,
@@ -324,8 +324,27 @@ async function admin(request, url, env, db, p) {
   if (rota === 'conferencia' && request.method === 'GET') { // últimas noites de evento e o que já foi conferido (zig, sympla, bar)
     const hoje = agoraBR().dia, cal = await calendarioDb(db);
     const noites = [];
-    for (const d of noitesAnteriores(hoje, cal, 14)) noites.push({ dia: d, conferido: await lerConferido(db, d) });
+    for (const d of noitesAnteriores(hoje, cal, 14)) {
+      let corr = null;
+      try { const c = await db.sel('pt_config', { select: 'valor', chave: 'eq.correcao_bilheteria_' + d }); if (c && c[0] && c[0].valor !== '' && isFinite(Number(c[0].valor))) corr = Number(c[0].valor); } catch (e) { /* sem correção */ }
+      noites.push({ dia: d, conferido: await lerConferido(db, d), correcao_bilheteria: corr });
+    }
     return json({ noites });
+  }
+  if (rota === 'correcao-bilheteria' && request.method === 'POST') { // corrige a bilheteria total da noite (estorno); valor vazio remove a correção
+    const dia = String(b.dia || ''); if (!DATA.test(dia)) throw new Error('Data inválida.');
+    const bruto = String(b.valor == null ? '' : b.valor).trim();
+    let valor = '';
+    if (bruto !== '') {
+      const n = Number(bruto.replace(/\./g, '').replace(',', '.'));
+      if (!isFinite(n) || n < 0 || n > 5000000) throw new Error('Valor inválido. Use só números, por exemplo 53980.');
+      valor = String(n);
+    }
+    await db.ins('pt_config', [{ chave: 'correcao_bilheteria_' + dia, valor, atualizado_em: new Date().toISOString() }], { upsert: true, conflito: 'chave' });
+    const existe = await db.sel('pt_painel', { select: 'noite', noite: 'eq.' + dia });
+    let painel = null;
+    if (existe && existe[0]) painel = await consolidarNoite(db, dia);
+    return json({ ok: true, dia, valor: valor === '' ? null : Number(valor), bilheteria_total: painel ? painel.bilheteria_total : null });
   }
   if (rota === 'conferencia' && request.method === 'POST') {
     const dia = String(b.dia || ''); if (!DATA.test(dia)) throw new Error('Data inválida.');

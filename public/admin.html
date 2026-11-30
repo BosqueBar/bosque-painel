@@ -580,7 +580,20 @@ async function carregarConferencia() {
       const c = n.conferido || {}, tudo = !!(c.zig && c.sympla && c.bar);
       h += '<tr><td>' + dataBR(n.dia) + '</td><td><input type="checkbox" data-dia="' + n.dia + '"' + (tudo ? ' checked' : '') + '></td></tr>';
     });
-    box.innerHTML = h + '</table><div id="res-conf" style="font-size:12px;margin-top:8px;color:var(--text-muted)"></div>';
+    h += '</table><p class="b-st" style="margin-top:16px">Corrigir a bilheteria (estorno)</p><p style="font-size:12px;color:var(--text-muted);margin:0 0 10px">Escolha a noite e digite a <b>bilheteria total certa</b> (Sympla + porta), só números. O painel passa a mostrar esse valor e a porta fica com a diferença. Para desfazer, deixe o campo vazio e salve.</p>' +
+      '<select id="corr-dia" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--border,#ddd);font-size:16px">' +
+      (r.noites || []).map(function (n) { return '<option value="' + n.dia + '">' + dataBR(n.dia) + (n.correcao_bilheteria != null ? ' (corrigida: R$ ' + n.correcao_bilheteria + ')' : '') + '</option>'; }).join('') +
+      '</select><input id="corr-valor" inputmode="decimal" placeholder="ex.: 53980" style="width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--border,#ddd);font-size:16px;box-sizing:border-box">' +
+      '<button class="bt sec" id="bt-corr" style="margin-top:10px">Salvar correção</button><div id="res-corr" style="font-size:13px;margin-top:8px"></div>';
+    box.innerHTML = h + '<div id="res-conf" style="font-size:12px;margin-top:8px;color:var(--text-muted)"></div>';
+    document.getElementById('bt-corr').onclick = async function () {
+      const res = document.getElementById('res-corr'), dia = document.getElementById('corr-dia').value, valor = document.getElementById('corr-valor').value;
+      res.textContent = 'Salvando…';
+      try {
+        const x = await chamar('POST', '/api/admin/correcao-bilheteria', { dia: dia, valor: valor });
+        res.innerHTML = x.valor == null ? 'Correção removida em ' + dataBR(dia) + '.' : 'Salvo. Bilheteria de ' + dataBR(dia) + ' no painel: R$ ' + (x.bilheteria_total == null ? x.valor : x.bilheteria_total);
+      } catch (e) { res.innerHTML = '<span style="color:#B3261E">' + esc(e.message || 'Falhou.') + '</span>'; }
+    };
     box.querySelectorAll('input[type=checkbox]').forEach(function (c) {
       c.onchange = async function () {
         const dia = c.getAttribute('data-dia'), v = c.checked;

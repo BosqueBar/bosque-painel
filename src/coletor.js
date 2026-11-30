@@ -85,6 +85,17 @@ export async function consolidarNoite(db, dia) {
   const frescor = {};
   for (const n of FONTES) frescor[n] = f[n] ? { atualizado_em: f[n].atualizado_em, tentativa_em: f[n].tentativa_em, erro: f[n].erro || '' } : null;
   painel.fontes = frescor;
+  // correção manual da bilheteria (estorno etc.): a Annie informa o total certo na administração; a porta fica com a diferença para a Sympla
+  try {
+    const c = await db.sel('pt_config', { select: 'valor', chave: 'eq.correcao_bilheteria_' + dia });
+    const v = c && c[0] ? Number(c[0].valor) : NaN;
+    if (isFinite(v) && v >= 0) {
+      painel.bilheteria_original = painel.bilheteria_total;
+      painel.bilheteria_total = v;
+      painel.bilheteria_porta = Math.max(0, v - (painel.bilheteria_sympla || 0));
+      painel.bilheteria_corrigida = true;
+    }
+  } catch (e) { /* sem correção */ }
   const agora = new Date().toISOString();
   painel.atualizado_em = agora;
   await db.ins('pt_painel', [{ noite: dia, dados: painel, atualizado_em: agora }], { upsert: true, conflito: 'noite' });
