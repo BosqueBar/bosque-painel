@@ -98,7 +98,7 @@ export async function contarSymplaPorHash(ingressos, hashPagos, hashCortesia, di
 async function get(env, caminho) {
   let ultimo = '';
   for (let i = 0; i < 2; i++) { // 2 tentativas em falha temporária
-    try { return await buscarJson(BASE + caminho, { headers: { ClientB2B: env.UGO_CLIENT_B2B } }, 20000); }
+    try { return await buscarJson(BASE + caminho, { headers: { ClientB2B: env.UGO_CLIENT_B2B, 'User-Agent': 'BosqueBar-Dashboard/1.0' } }, 20000); }
     catch (e) {
       if (e.status === 401 || e.status === 404) throw e;
       ultimo = e.message;

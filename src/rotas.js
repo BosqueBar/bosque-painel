@@ -359,7 +359,7 @@ async function admin(request, url, env, db, p) {
       for (const l of t.split('\n')) { const i = l.indexOf('='); if (i > 0) { const k = l.slice(0, i); if (k === 'ip' || k === 'colo' || k === 'loc') r[k] = l.slice(i + 1).trim(); } }
     } catch (e) { r.erro_ip = String((e && e.message) || e).slice(0, 120); }
     try {
-      const u = await fetch('https://partner.ugopass.com.br/', { method: 'GET' });
+      const u = await fetch('https://partner.ugopass.com.br/', { method: 'GET', headers: { 'User-Agent': 'BosqueBar-Dashboard/1.0' } });
       r.ugo_status_sem_chave = u.status;
       r.ugo_tipo = (u.headers.get('content-type') || '').slice(0, 60);
       r.ugo_servidor = (u.headers.get('server') || '').slice(0, 40);
