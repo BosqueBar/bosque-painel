@@ -518,9 +518,17 @@ async function abaSaude() {
   }).join('');
   el().innerHTML = '<div class="card"><p class="b-st">Fontes da noite ' + dataBR(j.noite) + (j.ao_vivo ? ' (ao vivo)' : ' (fora do horário de evento)') + '</p><table class="t"><tr><th>Fonte</th><th>Estado</th><th>Última leitura</th></tr>' + linhas + '</table>' +
     '<button class="bt sec" id="bt-reler" style="margin-top:12px">Ler as fontes agora</button><div id="res-reler" style="font-size:13px;margin-top:8px"></div>' +
+    '<button class="bt sec" id="bt-ip" style="margin-top:12px">Ver meu IP agora</button><div id="res-ip" style="font-size:13px;margin-top:8px"></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">Durante o evento, a fonte fica "atrasada" se passar de 3 minutos sem ler (antes da abertura, a leitura é a cada 30 minutos). Se a Zig aparecer em falha na segunda, é só colar o token novo.</p></div>' + cartaoSympla(j.noite) + cartaoPlanilha(j.exportacao) + '<div class="card" style="margin-top:12px" id="cartao-conf"><p class="b-st">Conferido nos sistemas</p><p style="font-size:13px;color:var(--text-muted);margin:0">Carregando…</p></div>';
   document.getElementById('bt-exportar').onclick = enviarPlanilha;
   document.getElementById('bt-reler').onclick = relerFontes;
+  document.getElementById('bt-ip').onclick = async function () {
+    const box = document.getElementById('res-ip'); box.textContent = 'Consultando…';
+    try {
+      const x = await chamar('POST', '/api/admin/meu-ip', {});
+      box.innerHTML = 'IP de saída agora: <b>' + esc(x.ip || '?') + '</b> (data center ' + esc(x.colo || '?') + ', ' + esc(x.loc || '?') + ')<br>UGO sem chave: HTTP ' + esc(String(x.ugo_status_sem_chave || x.erro_ugo || '?')) + (x.ugo_servidor ? ' · servidor ' + esc(x.ugo_servidor) : '') + (x.ugo_tipo ? ' · ' + esc(x.ugo_tipo) : '') + '<br>Hora (UTC): ' + esc(x.hora || '') + '<br><span style="color:var(--text-muted)">Este IP muda a cada chamada; serve para a UGO achar o bloqueio nos logs.</span>';
+    } catch (e) { box.innerHTML = '<span style="color:#B3261E">' + esc(e.message || 'Falhou.') + '</span>'; }
+  };
   carregarConferencia();
   document.getElementById('bt-sy-ver').onclick = verEventosSympla;
   document.getElementById('bt-sy-var').onclick = varreduraApi;
