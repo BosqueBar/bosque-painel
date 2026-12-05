@@ -520,7 +520,13 @@ async function abaSaude() {
     '<button class="bt sec" id="bt-reler" style="margin-top:12px">Ler as fontes agora</button><div id="res-reler" style="font-size:13px;margin-top:8px"></div>' +
     '<button class="bt sec" id="bt-ip" style="margin-top:12px">Ver meu IP agora</button><div id="res-ip" style="font-size:13px;margin-top:8px"></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">Durante o evento, a fonte fica "atrasada" se passar de 3 minutos sem ler (antes da abertura, a leitura é a cada 30 minutos). Se a Zig aparecer em falha na segunda, é só colar o token novo.</p></div>' + cartaoSympla(j.noite) + cartaoPlanilha(j.exportacao) + '<div class="card" style="margin-top:12px" id="cartao-conf"><p class="b-st">Conferido nos sistemas</p><p style="font-size:13px;color:var(--text-muted);margin:0">Carregando…</p></div>';
-  document.getElementById('bt-exportar').onclick = enviarPlanilha;
+  document.getElementById('bt-exportar').onclick = function () { enviarPlanilha(); };
+  document.getElementById('bt-exportar-dias').onclick = function () {
+    const ano = new Date().getFullYear(), mesAtual = new Date().getMonth() + 1;
+    const dias = String(document.getElementById('exp-dias').value || '').split(/[,;\s]+/).map(function (t) { const m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/); if (!m) return null; let a = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : (+m[2] > mesAtual ? ano - 1 : ano); return a + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0'); }).filter(Boolean);
+    if (!dias.length) { document.getElementById('res-exportar').textContent = 'Escreva as datas como 12/11, 13/11.'; return; }
+    enviarPlanilha(dias);
+  };
   document.getElementById('bt-reler').onclick = relerFontes;
   document.getElementById('bt-ip').onclick = async function () {
     const box = document.getElementById('res-ip'); box.textContent = 'Consultando…';
@@ -575,7 +581,9 @@ function cartaoPlanilha(x) {
     estado = '<span class="chip ' + (ok ? 'verde' : 'verm') + '">' + (ok ? 'última gravação ok' : 'última gravação com erro') + '</span> <span style="font-size:12px;color:var(--text-muted)">' + (u.modo === 'fechamento' ? 'fechamento 6h' : 'refaz 10h') + ' · ' + quando(u.em) + (ok ? '' : ' · ' + esc((e && e.erro) || 'sem resposta')) + '</span>';
   }
   return '<div class="card" style="margin-top:12px"><p class="b-st">Planilha antiga (Painel_Consolidado)</p><p style="margin:0 0 10px">' + estado + '</p>' +
-    '<button class="bt sec" id="bt-exportar">Enviar as noites desta semana para a planilha agora</button><div id="res-exportar" style="font-size:13px;margin-top:10px"></div>' +
+    '<button class="bt sec" id="bt-exportar">Enviar as noites desta semana para a planilha agora</button>' +
+    '<div style="margin-top:10px;font-size:13px">Ou noites específicas (recupera linha que sumiu da planilha, com o que está guardado no painel): <input id="exp-dias" placeholder="12/11, 13/11, 14/11" style="width:220px"> <button class="bt sec" id="bt-exportar-dias">Enviar estas noites</button></div>' +
+    '<div id="res-exportar" style="font-size:13px;margin-top:10px"></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">O botão envia o que já está guardado aqui (não relê Sympla/Zig). Sozinho, o app grava às 6h (a noite que fechou) e às 10h (refaz a Sympla e a Zig só das noites da semana atual; a semana anterior fica como você conferiu, e na segunda, até as 10h, refaz de quinta a domingo; depois das 10h nada mais muda).</p></div>';
 }
 async function carregarConferencia() {
@@ -619,10 +627,10 @@ async function relerFontes() {
     setTimeout(abaSaude, 1200);
   } catch (e) { box.innerHTML = '<span style="color:#B3261E">' + esc(e.message || 'Falhou.') + '</span>'; }
 }
-async function enviarPlanilha() {
+async function enviarPlanilha(dias) {
   const box = document.getElementById('res-exportar'); box.textContent = 'Enviando…';
   try {
-    const r = await chamar('POST', '/api/admin/exportar', {}), x = r.resultado || {};
+    const r = await chamar('POST', '/api/admin/exportar', dias ? { dias: dias } : {}), x = r.resultado || {};
     box.innerHTML = x.ok === false ? '<span style="color:#B3261E">' + esc(x.erro || 'Falhou.') + '</span>'
       : 'Enviado: ' + (x.gravadas || []).map(function (g) { return dataBR(g.dia) + ' (' + g.acao + ')'; }).join(', ') + (x.aviso ? ' — ' + esc(x.aviso) : '') +
         ((x.ignoradas && x.ignoradas.length) ? '<br><span style="color:var(--text-muted)">Sem coluna na planilha (não gravados): ' + esc(x.ignoradas.join(', ')) + '</span>' : '');
