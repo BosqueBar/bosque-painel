@@ -60,7 +60,10 @@ async function atualizarFonte(env, db, dia, fonte, antes, hashes) {
     else if (fonte === 'zig_ingressos') {
       r = await coletarZigIngressos(env, dia);
       // o token da SuperTicket aponta para o evento atual do dia da semana: em noite já passada ele pode devolver "zero". Nunca troca um valor bom por zero.
-      if (r.semVendas && antes && antes.dados && antes.dados.ingressos_emitidos > 0) return { ok: true, mantido: true };
+      // ...salvo se o que está guardado veio de OUTRO evento (token trocado na semana): aí o zero do token certo vale.
+      const ev = antes && antes.dados && String(antes.dados.evento_nome || '').match(/(\d{1,2})\/(\d{1,2})/);
+      const outroEvento = ev && (ev[1].padStart(2, '0') + '/' + ev[2].padStart(2, '0')) !== (dia.slice(8, 10) + '/' + dia.slice(5, 7));
+      if (r.semVendas && !outroEvento && antes && antes.dados && antes.dados.ingressos_emitidos > 0) return { ok: true, mantido: true };
     } else if (fonte === 'zig_bar') r = await coletarZigBar(env, dia);
     else if (fonte === 'ugo') {
       r = await coletarUgo(env, db, dia, hashes);
