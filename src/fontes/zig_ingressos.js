@@ -46,6 +46,13 @@ export async function coletarZigIngressos(env, dia) {
   const { itens, total } = await todosTickets(token);
   if (!itens.length) return { semVendas: true, dia, ingressos_emitidos: 0, ingressos_validados: 0, qtd_feminino: 0, qtd_masculino: 0, cortesias: 0, cortesia_validada_feminino: 0, cortesia_validada_masculino: 0, total_vendas: 0, entradas_por_hora: {} };
 
+  // 05/12/2026: token de outra semana (ex.: o do sábado 14/11 colado de novo) devolve as vendas daquele evento como se fossem de hoje.
+  // Se o nome do evento traz uma data (DD/MM) diferente da noite, recusa: melhor erro do que número de outra noite.
+  const dm = String(itens[0].event_name || '').match(/(\d{1,2})\/(\d{1,2})/);
+  if (dm) {
+    const alvo = dia.slice(8, 10) + '/' + dia.slice(5, 7), achou = dm[1].padStart(2, '0') + '/' + dm[2].padStart(2, '0');
+    if (achou !== alvo) { const e = new Error('O token da porta deste dia aponta para outro evento (' + itens[0].event_name + '). Cole o token do evento de ' + alvo + ' em Admin → Tokens da porta.'); e.eventoErrado = true; throw e; }
+  }
   const pagos = itens.filter((t) => !ehCortesia(t));
   const cort = itens.filter(ehCortesia);
   const emitido = porGenero(itens), pago = porGenero(pagos), cg = porGenero(cort);

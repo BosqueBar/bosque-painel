@@ -70,6 +70,8 @@ async function atualizarFonte(env, db, dia, fonte, antes, hashes) {
     await gravarFonte(db, dia, fonte, antes, r, null);
     return { ok: true };
   } catch (e) {
+    // token de outro evento: apaga o que veio dele (não pode continuar valendo como se fosse desta noite)
+    if (e && e.eventoErrado) { await db.ins('pt_fontes', [{ noite: dia, fonte, tentativa_em: new Date().toISOString(), erro: String(e.message).slice(0, 300), dados: {}, atualizado_em: null }], { upsert: true, conflito: 'noite,fonte' }).catch(() => {}); return { ok: false, erro: e.message }; }
     await gravarFonte(db, dia, fonte, antes, null, (e && e.message) || e).catch(() => {});
     return { ok: false, erro: (e && e.message) || String(e) };
   }
