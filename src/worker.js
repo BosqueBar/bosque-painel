@@ -1,7 +1,7 @@
 // Painel em tempo real · Bosque (Cloudflare Workers + Supabase).
 // Esta é a base: só confere se o app e o banco estão de pé. Coleta, painel e acessos entram nas próximas etapas.
 import { criarDb } from './db.js';
-import { rodarAgendado, rodarAntecipado, rodarFuturas } from './coletor.js';
+import { rodarAgendado, rodarAntecipado, rodarFuturas, agoraBR, decidirModo, calendarioDb } from './coletor.js';
 import { rodarExportacao } from './exportar.js';
 import { api } from './rotas.js';
 
@@ -54,6 +54,8 @@ export default {
     ctx.waitUntil((async () => {
       try { await rodarAgendado(env, criarDb(env)); } catch (e) { console.log('coleta falhou: ' + (e && e.message || e)); }
     })());
+    // noites distantes com evento na Sympla: a cada 15 min (minutos 7, 22, 37, 52), só fora do horário de evento, para não dividir o limite de chamadas da leitura ao vivo
+    { const ag = agoraBR(); if ([7, 22, 37, 52].includes(ag.minuto)) ctx.waitUntil((async () => { try { const db = criarDb(env), cal = await calendarioDb(db); if (decidirModo(ag, cal.extras, cal.fechadas).modo !== 'evento') await rodarFuturas(env, db); } catch (e) { console.log('futuras falhou: ' + (e && e.message || e)); } })()); }
     ctx.waitUntil((async () => { // noites que ainda vão acontecer (antecipado e lista), de hora em hora
       try { await rodarAntecipado(env, criarDb(env)); } catch (e) { console.log('antecipado falhou: ' + (e && e.message || e)); }
     })());

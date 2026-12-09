@@ -6,7 +6,7 @@ import { somarDias, diaSemana } from './util.js';
 import { converterLinha } from './historico.js';
 import { noitesParaRefazer, noitesAnteriores, lerConferido, enviarParaPlanilha, exportarConfigurado } from './exportar.js';
 import { eventosDaData, eventosAbertosCache, idsGuardados , varreduraSympla } from './fontes/sympla.js';
-import { coletarNoite, consolidarNoite } from './coletor.js';
+import { coletarNoite, consolidarNoite, rodarFuturas } from './coletor.js';
 
 const json = (obj, status, extra) => new Response(JSON.stringify(obj), {
   status: status || 200,
@@ -380,6 +380,12 @@ async function admin(request, url, env, db, p) {
     } catch (e) { r.erro_ugo = String((e && e.message) || e).slice(0, 120); }
     r.hora = new Date().toISOString();
     return json(r);
+  }
+  if (rota === 'ler-futuras' && request.method === 'POST') { // "Ler eventos futuros agora": roda a leitura das noites distantes e mostra o resultado (ou o erro) de cada uma
+    const r = await rodarFuturas(env, db);
+    const resumo = {};
+    for (const d of (r.dias || [])) { const x = (r.resultados || {})[d] || {}; resumo[d] = x.erro ? 'erro: ' + String(x.erro).slice(0, 140) : (x.sympla && x.sympla.erro ? 'erro: ' + String(x.sympla.erro).slice(0, 140) : 'lida'); }
+    return json({ ok: true, pulou: r.pulou || null, noites: resumo });
   }
   if (rota === 'reler-fontes' && request.method === 'POST') { // "Ler as fontes agora": relê a noite exibida (todas as fontes) e as duas noites anteriores (bar e porta), respeitando "conferido"
     const cal = await calendarioDb(db);

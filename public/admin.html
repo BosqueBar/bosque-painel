@@ -518,6 +518,7 @@ async function abaSaude() {
   }).join('');
   el().innerHTML = '<div class="card"><p class="b-st">Fontes da noite ' + dataBR(j.noite) + (j.ao_vivo ? ' (ao vivo)' : ' (fora do horário de evento)') + '</p><table class="t"><tr><th>Fonte</th><th>Estado</th><th>Última leitura</th></tr>' + linhas + '</table>' +
     '<button class="bt sec" id="bt-reler" style="margin-top:12px">Ler as fontes agora</button><div id="res-reler" style="font-size:13px;margin-top:8px"></div>' +
+    '<button class="bt sec" id="bt-fut" style="margin-top:12px">Ler eventos futuros agora</button><div id="res-fut" style="font-size:13px;margin-top:8px"></div>' +
     '<button class="bt sec" id="bt-ip" style="margin-top:12px">Ver meu IP agora</button><div id="res-ip" style="font-size:13px;margin-top:8px"></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">Durante o evento, a fonte fica "atrasada" se passar de 3 minutos sem ler (antes da abertura, a leitura é a cada 30 minutos). Se a Zig aparecer em falha na segunda, é só colar o token novo.</p></div>' + cartaoSympla(j.noite) + cartaoPlanilha(j.exportacao) + '<div class="card" style="margin-top:12px" id="cartao-conf"><p class="b-st">Conferido nos sistemas</p><p style="font-size:13px;color:var(--text-muted);margin:0">Carregando…</p></div>';
   document.getElementById('bt-exportar').onclick = function () { enviarPlanilha(); };
@@ -528,6 +529,14 @@ async function abaSaude() {
     enviarPlanilha(dias);
   };
   document.getElementById('bt-reler').onclick = relerFontes;
+  document.getElementById('bt-fut').onclick = async function () {
+    const box = document.getElementById('res-fut'); box.textContent = 'Lendo… (pode levar até um minuto)';
+    try {
+      const x = await chamar('POST', '/api/admin/ler-futuras', {});
+      const n = Object.keys(x.noites || {});
+      box.innerHTML = x.pulou ? 'Não rodou: ' + esc(String(x.pulou)) : (n.length ? n.map(function (d) { return dataBR(d) + ': ' + esc(x.noites[d]); }).join('<br>') : 'Nada a ler agora: todas as noites futuras já estão atualizadas.');
+    } catch (e) { box.innerHTML = '<span style="color:#B3261E">' + esc(e.message || 'Falhou.') + '</span>'; }
+  };
   document.getElementById('bt-ip').onclick = async function () {
     const box = document.getElementById('res-ip'); box.textContent = 'Consultando…';
     try {
