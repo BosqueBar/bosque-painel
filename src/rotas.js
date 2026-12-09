@@ -2,10 +2,10 @@
 import { MODELOS, ehSocio, ehAdmin, novaChaveLink, hashLink, pinAleatorio, pinValido, hashPin, conferePin, criarCookie, cookieSair,
   pessoaDaSessao, podeVerNoite, permissoes, filtrarPainel, guardarTokenZig, guardarTokenIngresso, guardarLink, lerLink, marcarProvisorio, ehProvisorio, PROV, aguardaTroca, lerTokens, DIAS_TOKEN, rotuloAparelho } from './auth.js';
 import { agoraBR, decidirModo, calendarioDb } from './coletor.js';
-import { somarDias } from './util.js';
+import { somarDias, diaSemana } from './util.js';
 import { converterLinha } from './historico.js';
 import { noitesParaRefazer, noitesAnteriores, lerConferido, enviarParaPlanilha, exportarConfigurado } from './exportar.js';
-import { eventosDaData, idsGuardados , varreduraSympla } from './fontes/sympla.js';
+import { eventosDaData, eventosAbertos, idsGuardados , varreduraSympla } from './fontes/sympla.js';
 import { coletarNoite, consolidarNoite } from './coletor.js';
 
 const json = (obj, status, extra) => new Response(JSON.stringify(obj), {
@@ -127,7 +127,23 @@ async function noitesDaPessoa(db, p, legado) {
   const r = await db.sel('pt_painel', { select: 'noite,evento:dados->>evento', order: 'noite.desc', limit: 300 });
   const todas = (r || []).filter((x) => legado || podeVerNoite(p, x.noite)).map((x) => ({ data: x.noite, evento: x.evento || '' }));
   // a noite em andamento (ou de hoje, depois das 14h) não é "passada": aparece em "Hoje"
-  return json({ hoje: todas.filter((x) => hoje && x.data === hoje), noites: todas.filter((x) => x.data <= ref && x.data !== hoje), proximas: todas.filter((x) => x.data > ref).sort((a, b) => (a.data > b.data ? 1 : -1)) });
+  const domingo = domingoDaSemana(hoje || agora);
+  return json({ hoje: todas.filter((x) => hoje && x.data === hoje), noites: todas.filter((x) => x.data <= ref && x.data !== hoje), proximas: todas.filter((x) => x.data > ref && x.data <= domingo).sort((a, b) => (a.data > b.data ? 1 : -1)), semana_ate: domingo });
+}
+// "Semana" = até domingo; "futuros" = a partir da segunda seguinte.
+function domingoDaSemana(dia) { const d = diaSemana(dia); return somarDias(dia, d === 0 ? 0 : 7 - d); }
+async function eventosFuturos(env, db) {
+  const { hoje, agora } = await noiteAtual(db);
+  const segunda = somarDias(domingoDaSemana(hoje || agora), 1);
+  if (!env.SYMPLA_TOKEN) return json({ erro: 'Falta o token da Sympla na Cloudflare.' }, 500);
+  const chave = 'cache_sympla_futuros';
+  let itens = null, em = null;
+  try { const c = await db.sel('pt_config', { select: 'valor', chave: 'eq.' + chave }); if (c && c[0] && c[0].valor) { const o = JSON.parse(c[0].valor); if (o && o.em && Date.now() - o.em < 15 * 60000 && o.desde <= segunda) { itens = o.itens; em = o.em; } } } catch (e) { /* sem cache */ }
+  if (!itens) {
+    itens = await eventosAbertos(env.SYMPLA_TOKEN, segunda); em = Date.now();
+    try { await db.ins('pt_config', [{ chave, valor: JSON.stringify({ em, desde: segunda, itens }), atualizado_em: new Date().toISOString() }], { upsert: true, conflito: 'chave' }); } catch (e) { /* cache é só conveniência */ }
+  }
+  return json({ desde: segunda, eventos: itens.filter((x) => x.inicio.substring(0, 10) >= segunda), atualizado_em: new Date(em).toISOString() });
 }
 
 // ---------- administração ----------
@@ -437,6 +453,7 @@ export async function api(request, url, env, db) {
     if (rota === '/api/eu') return json({ link_confere: (!legado && url.searchParams.get('k')) ? (await hashLink(url.searchParams.get('k'))) === p.chave_hash : null, trocar_pin: legado ? false : !!p._prov, nome: legado ? 'Teste' : p.nome, admin: legado ? false : ehAdmin(p), perm: legado ? { contagem: true, bilheteria: true, bar: true } : permissoes(p) });
     if (rota === '/api/painel') return await painelDaPessoa(request, url, env, db, p, legado);
     if (rota === '/api/noites') return await noitesDaPessoa(db, p, legado);
+    if (rota === '/api/eventos-futuros') return await eventosFuturos(env, db);
     if (rota.startsWith('/api/admin/')) {
       if (legado || !ehAdmin(p)) return json({ erro: 'Somente o administrador.' }, 403);
       return await admin(request, url, env, db, p);

@@ -54,6 +54,12 @@
     margin-bottom: 8px; }
   .item-lista .nome { font-family: 'Fraunces', serif; font-weight: 700; font-size: 15px; margin: 0 0 2px; color: var(--text-primary); }
   .item-lista .data { font-size: 12px; color: var(--text-muted); margin: 0; }
+  .abas-ev { display: flex; gap: 8px; margin: 0 0 16px; flex-wrap: wrap; }
+  .aba-ev { font-family: inherit; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface1); color: var(--text-secondary); cursor: pointer; }
+  .aba-ev.ativa { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .item-futuro { display: block; text-decoration: none; background: var(--surface1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 8px; }
+  .item-futuro .nome { font-family: 'Fraunces', serif; font-weight: 700; font-size: 15px; margin: 0 0 2px; color: var(--text-primary); }
+  .item-futuro .data { font-size: 12px; color: var(--text-muted); margin: 0; }
   .badge-passado { display: inline-block; font-size: 11px; color: var(--coral);
     border: 1px solid var(--coral); border-radius: 999px; padding: 3px 10px; margin-bottom: 10px; }
   /* layout B */
@@ -122,20 +128,65 @@ function configurarNav() {
   else if (NOITE && NOITE !== HOJE) { nav.textContent = '← Eventos'; nav.onclick = function (e) { e.preventDefault(); irPara({ historico: '1' }); }; }
   else { nav.textContent = 'Eventos'; nav.onclick = function (e) { e.preventDefault(); irPara({ historico: '1' }); }; }
 }
+const DIAS_CURTOS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function dataHoraCurta(iso) { // AAAA-MM-DDTHH:mm
+  const d = String(iso || '').substring(0, 10), h = String(iso || '').substring(11, 16);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
+  const p = d.split('-'), dow = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay();
+  return DIAS_CURTOS[dow] + ' ' + p[2] + '/' + p[1] + '/' + p[0] + (h ? ' · ' + h : '');
+}
+let ABA_EV = 'semana';
+try { ABA_EV = sessionStorage.getItem('aba_eventos') || 'semana'; } catch (e) {}
+let LISTA_EV = null, FUTUROS_EV = null;
 function renderizarLista(lista, proximas, hoje) {
+  LISTA_EV = { lista: lista || [], proximas: proximas || [], hoje: hoje || [] };
+  desenharEventos();
+}
+function trocarAba(a) { ABA_EV = a; try { sessionStorage.setItem('aba_eventos', a); } catch (e) {} desenharEventos(); }
+async function desenharEventos() {
   document.getElementById('nome-evento').textContent = 'Eventos';
-  const total = (lista ? lista.length : 0) + (proximas ? proximas.length : 0) + (hoje ? hoje.length : 0);
-  document.getElementById('atualizado').textContent = total + ' evento(s)';
-  const c = document.getElementById('conteudo');
-  if (!total) { c.innerHTML = '<div class="empty">Nenhum evento encontrado ainda.</div>'; return; }
+  const c = document.getElementById('conteudo'), L = LISTA_EV;
+  if (['semana', 'futuros', 'passados'].indexOf(ABA_EV) < 0) ABA_EV = 'semana';
+  const abas = '<div class="abas-ev">' + [['semana', 'Da semana'], ['futuros', 'Futuros'], ['passados', 'Passados']].map(function (a) {
+    return '<button class="aba-ev' + (ABA_EV === a[0] ? ' ativa' : '') + '" data-aba="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>';
   const itens = function (l) { return l.map(function (i) {
     return '<a class="item-lista" href="#" data-data="' + esc(i.data) + '"><p class="nome">' + esc(i.evento || i.data) + '</p><p class="data">' + esc(i.data.split('-').reverse().join('/')) + '</p></a>';
   }).join(''); };
-  c.innerHTML = (hoje && hoje.length ? '<p class="section-title">Hoje · ao vivo</p>' + itens(hoje) : '') + (proximas && proximas.length ? '<p class="section-title"' + (hoje && hoje.length ? ' style="margin-top:14px"' : '') + '>Próximos eventos</p>' + itens(proximas) : '') +
-    (lista && lista.length ? '<p class="section-title" style="margin-top:14px">Eventos passados</p>' + itens(lista) : '');
+  let corpo = '', n = 0;
+  if (ABA_EV === 'semana') {
+    n = L.hoje.length + L.proximas.length;
+    corpo = '<p class="section-title">Eventos da semana (até domingo)</p>' + (n ? (L.hoje.length ? '<p class="section-title" style="font-size:11px">Hoje · ao vivo</p>' + itens(L.hoje) : '') + (L.proximas.length ? (L.hoje.length ? '<p class="section-title" style="margin-top:14px;font-size:11px">Próximas noites</p>' : '') + itens(L.proximas) : '') : '<div class="empty">Nenhum evento nesta semana.</div>');
+  } else if (ABA_EV === 'passados') {
+    n = L.lista.length;
+    corpo = '<p class="section-title">Eventos passados</p>' + (n ? itens(L.lista) : '<div class="empty">Nenhum evento passado ainda.</div>');
+  } else {
+    corpo = '<p class="section-title">Eventos futuros (a partir de segunda), abertos na Sympla</p><div id="futuros-box"><div class="empty">Carregando da Sympla…</div></div>';
+  }
+  c.innerHTML = abas + corpo;
+  document.getElementById('atualizado').textContent = ABA_EV === 'futuros' ? 'Sympla' : n + ' evento(s)';
+  Array.prototype.forEach.call(c.querySelectorAll('.aba-ev'), function (b) { b.onclick = function () { trocarAba(b.getAttribute('data-aba')); }; });
   Array.prototype.forEach.call(c.querySelectorAll('.item-lista'), function (el) {
     el.onclick = function (e) { e.preventDefault(); irPara({ noite: el.getAttribute('data-data') }); };
   });
+  if (ABA_EV === 'futuros') carregarFuturos();
+}
+async function carregarFuturos() {
+  const box = document.getElementById('futuros-box'); if (!box) return;
+  try {
+    if (!FUTUROS_EV) {
+      const resp = await fetch('/api/eventos-futuros' + (CHAVE ? '?chave=' + encodeURIComponent(CHAVE) : ''), { cache: 'no-store' });
+      const r = await resp.json();
+      if (resp.status === 401) return semSessao(r.erro);
+      if (r.erro) throw new Error(r.erro);
+      FUTUROS_EV = r.eventos || [];
+    }
+    const b2 = document.getElementById('futuros-box'); if (!b2) return;
+    document.getElementById('atualizado').textContent = FUTUROS_EV.length + ' evento(s) na Sympla';
+    b2.innerHTML = FUTUROS_EV.length ? FUTUROS_EV.map(function (e) {
+      const tag = e.url ? 'a' : 'div', href = e.url ? ' href="' + esc(e.url) + '" target="_blank" rel="noopener"' : '';
+      return '<' + tag + ' class="item-futuro"' + href + '><p class="nome">' + esc(e.nome) + '</p><p class="data">' + esc(dataHoraCurta(e.inicio)) + (e.local ? ' · ' + esc(e.local) : '') + (e.privado ? ' · privado' : '') + '</p></' + tag + '>';
+    }).join('') : '<div class="empty">Nenhum evento aberto na Sympla a partir de segunda.</div>';
+  } catch (e) { box.innerHTML = '<div class="empty">Não consegui ler a Sympla agora: ' + esc(e.message || '') + '</div>'; }
 }
 function htmlFontes(fontes, noiteAoVivo, proxima) {
   if (!fontes) return '';

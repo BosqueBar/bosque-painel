@@ -23,6 +23,23 @@ export async function eventosDaData(token, dia) {
   }
   return r;
 }
+// Eventos abertos (publicados, não cancelados) da conta que começam em `apartirDe` (AAAA-MM-DD) ou depois. Só dados públicos do evento, sem vendas.
+export async function eventosAbertos(token, apartirDe) {
+  const r = []; let pagina = 1;
+  while (pagina <= 50) {
+    const j = await buscarJson(BASE + '/events?page=' + pagina, { headers: { s_token: token } }, 20000);
+    const dados = j.data || [];
+    for (const e of dados) {
+      const ini = String(e.start_date || '');
+      if (ini.substring(0, 10) < apartirDe) continue;
+      if (e.cancelled === true || e.published === false) continue;
+      r.push({ id: String(e.id), nome: String(e.name || ''), inicio: ini.replace(' ', 'T').substring(0, 16), local: String((e.address && (e.address.name || e.address.city)) || ''), url: String(e.url || ''), privado: !!e.private_event });
+    }
+    if (!(j.pagination && j.pagination.has_next) || !dados.length) break;
+    pagina++;
+  }
+  return r.sort((x, y) => (x.inicio > y.inicio ? 1 : x.inicio < y.inicio ? -1 : 0));
+}
 // Ids guardados para a noite (um ou vários, separados por vírgula).
 export async function idsGuardados(db, dia) {
   const g = await db.sel('pt_config', { select: 'valor', chave: 'eq.sympla_evento_' + dia });
