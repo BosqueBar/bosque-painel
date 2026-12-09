@@ -1,6 +1,6 @@
 // Coletor: roda a cada minuto (agendador da Cloudflare). Cada fonte é lida e guardada SEPARADA, com tempo máximo próprio:
 // se uma fonte falha ou demora, as outras seguem e a tela mostra o último dado bom daquela fonte (com a hora da última leitura).
-import { coletarSympla } from './fontes/sympla.js';
+import { coletarSympla, eventosAbertosCache } from './fontes/sympla.js';
 import { coletarZigIngressos } from './fontes/zig_ingressos.js';
 import { coletarZigBar } from './fontes/zig_bar.js';
 import { coletarUgo } from './fontes/ugo.js';
