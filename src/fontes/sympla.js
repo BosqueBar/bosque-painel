@@ -40,6 +40,17 @@ export async function eventosAbertos(token, apartirDe) {
   }
   return r.sort((x, y) => (x.inicio > y.inicio ? 1 : x.inicio < y.inicio ? -1 : 0));
 }
+// Mesma lista, guardada por 15 min em pt_config (a tela e a coleta das noites futuras usam o mesmo cache).
+export async function eventosAbertosCache(token, db, desde) {
+  const chave = 'cache_sympla_futuros';
+  try {
+    const c = await db.sel('pt_config', { select: 'valor', chave: 'eq.' + chave });
+    if (c && c[0] && c[0].valor) { const o = JSON.parse(c[0].valor); if (o && o.em && Date.now() - o.em < 15 * 60000 && o.desde <= desde) return { itens: o.itens, em: o.em }; }
+  } catch (e) { /* sem cache */ }
+  const itens = await eventosAbertos(token, desde), em = Date.now();
+  try { await db.ins('pt_config', [{ chave, valor: JSON.stringify({ em, desde, itens }), atualizado_em: new Date().toISOString() }], { upsert: true, conflito: 'chave' }); } catch (e) { /* cache é só conveniência */ }
+  return { itens, em };
+}
 // Ids guardados para a noite (um ou vários, separados por vírgula).
 export async function idsGuardados(db, dia) {
   const g = await db.sel('pt_config', { select: 'valor', chave: 'eq.sympla_evento_' + dia });

@@ -179,6 +179,27 @@ export function proximasNoites(agora, cal, modoAtual) {
   }
   return saida;
 }
+// Noites mais distantes (além das próximas 3) que têm evento aberto na Sympla: só a venda antecipada, poucas por rodada.
+const HORIZONTE_FUTURAS = 120, POR_RODADA_FUTURAS = 3, VELHA_FUTURAS_MS = 3 * 3600e3;
+export async function rodarFuturas(env, db) {
+  if (!env.SYMPLA_TOKEN) return { pulou: 'sem token da Sympla' };
+  const agora = agoraBR(), cal = await calendarioDb(db), modo = decidirModo(agora, cal.extras, cal.fechadas);
+  const proximas = new Set(proximasNoites(agora, cal, modo));
+  const limite = somarDias(agora.dia, HORIZONTE_FUTURAS);
+  const { itens } = await eventosAbertosCache(env.SYMPLA_TOKEN, db, somarDias(agora.dia, 1));
+  const datas = [...new Set(itens.map((e) => e.inicio.substring(0, 10)))].filter((d) => d > agora.dia && d <= limite && !proximas.has(d) && !cal.fechadas.has(d) && !(modo && modo.modo !== 'off' && modo.dia === d)).sort();
+  if (!datas.length) return { dias: [] };
+  const existentes = {};
+  try { for (const x of (await db.sel('pt_painel', { select: 'noite,atualizado_em', noite: 'in.(' + datas.join(',') + ')' })) || []) existentes[x.noite] = new Date(x.atualizado_em).getTime(); } catch (e) { return { pulou: 'sem acesso ao painel' }; }
+  const fila = datas.filter((d) => !existentes[d] || Date.now() - existentes[d] > VELHA_FUTURAS_MS)
+    .sort((a, b) => (existentes[a] || 0) - (existentes[b] || 0) || (a > b ? 1 : -1)).slice(0, POR_RODADA_FUTURAS);
+  const resultados = {};
+  for (const dia of fila) {
+    try { resultados[dia] = (await coletarNoite(env, db, dia, { forcar: true, fontes: ['sympla'] })).resultados; }
+    catch (e) { resultados[dia] = { erro: String((e && e.message) || e).slice(0, 120) }; }
+  }
+  return { dias: fila, resultados };
+}
 export async function rodarAntecipado(env, db) {
   const agora = agoraBR();
   const cal = await calendarioDb(db);

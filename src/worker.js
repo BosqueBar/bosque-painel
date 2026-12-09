@@ -1,7 +1,7 @@
 // Painel em tempo real · Bosque (Cloudflare Workers + Supabase).
 // Esta é a base: só confere se o app e o banco estão de pé. Coleta, painel e acessos entram nas próximas etapas.
 import { criarDb } from './db.js';
-import { rodarAgendado, rodarAntecipado } from './coletor.js';
+import { rodarAgendado, rodarAntecipado, rodarFuturas } from './coletor.js';
 import { rodarExportacao } from './exportar.js';
 import { api } from './rotas.js';
 
@@ -45,6 +45,10 @@ export default {
       ctx.waitUntil((async () => {
         try { await rodarExportacao(env, criarDb(env), event.cron === '0 9 * * *' ? 'fechamento' : 'refaz'); } catch (e) { console.log('exportação falhou: ' + (e && e.message || e)); }
       })());
+      return;
+    }
+    if (event.cron === '7,22,37,52 * * * *') { // noites mais distantes com evento na Sympla (invocação própria, para não dividir o limite de chamadas)
+      ctx.waitUntil((async () => { try { await rodarFuturas(env, criarDb(env)); } catch (e) { console.log('futuras falhou: ' + (e && e.message || e)); } })());
       return;
     }
     ctx.waitUntil((async () => {

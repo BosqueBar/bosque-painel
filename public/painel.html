@@ -160,7 +160,7 @@ async function desenharEventos() {
     n = L.lista.length;
     corpo = '<p class="section-title">Eventos passados</p>' + (n ? itens(L.lista) : '<div class="empty">Nenhum evento passado ainda.</div>');
   } else {
-    corpo = '<p class="section-title">Eventos futuros (a partir de segunda), abertos na Sympla</p><div id="futuros-box"><div class="empty">Carregando da Sympla…</div></div>';
+    corpo = '<p class="section-title">Eventos futuros (a partir de segunda), abertos na Sympla. Toque para ver a venda antecipada.</p><div id="futuros-box"><div class="empty">Carregando da Sympla…</div></div>';
   }
   c.innerHTML = abas + corpo;
   document.getElementById('atualizado').textContent = ABA_EV === 'futuros' ? 'Sympla' : n + ' evento(s)';
@@ -183,9 +183,13 @@ async function carregarFuturos() {
     const b2 = document.getElementById('futuros-box'); if (!b2) return;
     document.getElementById('atualizado').textContent = FUTUROS_EV.length + ' evento(s) na Sympla';
     b2.innerHTML = FUTUROS_EV.length ? FUTUROS_EV.map(function (e) {
-      const tag = e.url ? 'a' : 'div', href = e.url ? ' href="' + esc(e.url) + '" target="_blank" rel="noopener"' : '';
-      return '<' + tag + ' class="item-futuro"' + href + '><p class="nome">' + esc(e.nome) + '</p><p class="data">' + esc(dataHoraCurta(e.inicio)) + (e.local ? ' · ' + esc(e.local) : '') + (e.privado ? ' · privado' : '') + '</p></' + tag + '>';
+      const info = esc(dataHoraCurta(e.inicio)) + (e.local ? ' · ' + esc(e.local) : '') + (e.privado ? ' · privado' : '');
+      if (e.tem_painel) return '<a class="item-lista" href="#" data-noite="' + esc(e.noite) + '"><p class="nome">' + esc(e.nome) + '</p><p class="data">' + info + '</p></a>';
+      return '<div class="item-lista" style="opacity:.7"><p class="nome">' + esc(e.nome) + '</p><p class="data">' + info + ' · lendo a venda na Sympla, aparece em até 1 hora</p></div>';
     }).join('') : '<div class="empty">Nenhum evento aberto na Sympla a partir de segunda.</div>';
+    Array.prototype.forEach.call(b2.querySelectorAll('.item-lista[data-noite]'), function (el) {
+      el.onclick = function (ev) { ev.preventDefault(); irPara({ noite: el.getAttribute('data-noite') }); };
+    });
   } catch (e) { box.innerHTML = '<div class="empty">Não consegui ler a Sympla agora: ' + esc(e.message || '') + '</div>'; }
 }
 function htmlFontes(fontes, noiteAoVivo, proxima) {
