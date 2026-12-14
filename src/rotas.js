@@ -299,6 +299,7 @@ async function admin(request, url, env, db, p) {
     return json({
       noite, ao_vivo: !!hoje, limite_min: (() => { const c = decidirModo(agoraBR(), cal0.extras, cal0.fechadas); return c.modo === 'evento' ? 3 : 35; })(),
       exportacao: { configurada: exportarConfigurado(env), ultimo: await (async () => { try { const s = await db.sel('pt_config', { select: 'valor', chave: 'eq.exportar_status' }); return s && s[0] ? JSON.parse(s[0].valor) : null; } catch (e) { return null; } })() },
+      checkin: (() => { const dd = (n) => { const x = (f || []).find((y) => y.fonte === n); return x && x.dados || {}; }; const a = dd('sympla').checkin_realizados || 0, u = dd('ugo').sympla_entradas || 0; const ux = (f || []).find((y) => y.fonte === 'ugo'); return { sympla_api: a, ugo: u, so_sympla: Math.max(0, a - u), ugo_com_erro: !!(ux && ux.erro) }; })(),
       fontes: (f || []).map((x) => ({ fonte: x.fonte, atualizado_em: x.atualizado_em, tentativa_em: x.tentativa_em, erro: x.erro })),
       token_zig: { guardado: !!tk.zig_token, atualizado_em: tk.zig_token ? tk.zig_token.atualizado_em : null, variavel_antiga: !!env.ZIG_TOKEN },
       tokens_porta: DIAS_TOKEN.map((d) => ({ dia: d, guardado: !!tk['st_token_' + d], atualizado_em: tk['st_token_' + d] ? tk['st_token_' + d].atualizado_em : null, variavel_antiga: !!env['SUPERTICKET_TOKEN_' + d] }))
