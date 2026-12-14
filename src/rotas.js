@@ -292,7 +292,8 @@ async function admin(request, url, env, db, p) {
   if (rota === 'fontes' && request.method === 'GET') {
     const cal0 = await calendarioDb(db);
     const { hoje, agora } = await noiteAtual(db);
-    let noite = hoje;
+    const escolhida = String(url.searchParams.get('noite') || '');
+    let noite = DATA.test(escolhida) ? escolhida : hoje;
     if (!noite) { const u = await db.sel('pt_painel', { select: 'noite', noite: 'lte.' + agora, order: 'noite.desc', limit: 1 }); noite = (u && u[0] && u[0].noite) || agora; } // só noites até hoje: as futuras (venda antecipada) não são a noite de referência da Saúde
     const f = await db.sel('pt_fontes', { noite: 'eq.' + noite });
     const tk = await lerTokens(env, db);

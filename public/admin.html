@@ -507,8 +507,8 @@ function abaHistorico() {
 
 // ---------- saúde das fontes ----------
 const NOME = { sympla: 'Sympla (venda antecipada)', zig_ingressos: 'Porta (SuperTicket)', zig_bar: 'Bar (Zig)', ugo: 'Lista (UGO)' };
-async function abaSaude() {
-  const j = await chamar('GET', '/api/admin/fontes');
+async function abaSaude(noiteEsc) {
+  const j = await chamar('GET', '/api/admin/fontes' + (noiteEsc ? '?noite=' + encodeURIComponent(noiteEsc) : ''));
   const linhas = Object.keys(NOME).map(function (k) {
     const f = j.fontes.find(function (x) { return x.fonte === k; });
     if (!f) return '<tr><td>' + NOME[k] + '</td><td><span class="chip verm">sem leitura</span></td><td></td></tr>';
@@ -517,11 +517,12 @@ async function abaSaude() {
     return '<tr><td>' + NOME[k] + '</td><td>' + estado + '</td><td>' + (m === null ? 'nunca' : 'há ' + m + ' min') + (f.erro ? '<br><span style="color:#B3261E">' + esc(f.erro) + '</span>' : '') + '</td></tr>';
   }).join('');
   el().innerHTML = '<div class="card"><p class="b-st">Fontes da noite ' + dataBR(j.noite) + (j.ao_vivo ? ' (ao vivo)' : ' (fora do horário de evento)') + '</p><table class="t"><tr><th>Fonte</th><th>Estado</th><th>Última leitura</th></tr>' + linhas + '</table>' +
-    (j.checkin ? '<p style="font-size:13px;margin:10px 0 0"><b>Check-in da Sympla que não passou na UGO (manual): ' + j.checkin.so_sympla + '</b><br><span style="color:var(--text-muted);font-size:12px">Sympla marcou ' + j.checkin.sympla_api + ' ingressos pagos como entrados; a UGO leu ' + j.checkin.ugo + ' deles (cruzando pelo e-mail). Só ingressos pagos, sem cortesia.' + (j.checkin.ugo_com_erro ? ' <span style="color:#B3261E">A UGO está com falha, então este número está inflado.</span>' : '') + '</span></p>' : '') +
+    '<p style="font-size:13px;margin:10px 0 0">Ver outra noite: <input type="date" id="sa-noite" value="' + esc(j.noite) + '"> <button class="bt sec" id="bt-sa-noite">Ver</button></p>' + (j.checkin ? '<p style="font-size:13px;margin:10px 0 0"><b>Check-in da Sympla que não passou na UGO (manual) em ' + dataBR(j.noite) + ': ' + j.checkin.so_sympla + '</b><br><span style="color:var(--text-muted);font-size:12px">Sympla marcou ' + j.checkin.sympla_api + ' ingressos pagos como entrados; a UGO leu ' + j.checkin.ugo + ' deles (cruzando pelo e-mail). Só ingressos pagos, sem cortesia.' + (j.checkin.ugo_com_erro ? ' <span style="color:#B3261E">A UGO está com falha, então este número está inflado.</span>' : '') + '</span></p>' : '') +
     '<button class="bt sec" id="bt-reler" style="margin-top:12px">Ler as fontes agora</button><div id="res-reler" style="font-size:13px;margin-top:8px"></div>' +
     '<button class="bt sec" id="bt-fut" style="margin-top:12px">Ler eventos futuros agora</button><div id="res-fut" style="font-size:13px;margin-top:8px"></div>' +
     '<button class="bt sec" id="bt-ip" style="margin-top:12px">Ver meu IP agora</button><div id="res-ip" style="font-size:13px;margin-top:8px"></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">Durante o evento, a fonte fica "atrasada" se passar de 3 minutos sem ler (antes da abertura, a leitura é a cada 30 minutos). Se a Zig aparecer em falha na segunda, é só colar o token novo.</p></div>' + cartaoSympla(j.noite) + cartaoPlanilha(j.exportacao) + '<div class="card" style="margin-top:12px" id="cartao-conf"><p class="b-st">Conferido nos sistemas</p><p style="font-size:13px;color:var(--text-muted);margin:0">Carregando…</p></div>';
+  document.getElementById('bt-sa-noite').onclick = function () { const v = document.getElementById('sa-noite').value; if (v) abaSaude(v); };
   document.getElementById('bt-exportar').onclick = function () { enviarPlanilha(); };
   document.getElementById('bt-exportar-dias').onclick = function () {
     const ano = new Date().getFullYear(), mesAtual = new Date().getMonth() + 1;
