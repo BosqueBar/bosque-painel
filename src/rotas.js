@@ -293,7 +293,7 @@ async function admin(request, url, env, db, p) {
     const cal0 = await calendarioDb(db);
     const { hoje, agora } = await noiteAtual(db);
     let noite = hoje;
-    if (!noite) { const u = await db.sel('pt_painel', { select: 'noite', order: 'noite.desc', limit: 1 }); noite = (u && u[0] && u[0].noite) || agora; }
+    if (!noite) { const u = await db.sel('pt_painel', { select: 'noite', noite: 'lte.' + agora, order: 'noite.desc', limit: 1 }); // só noites até hoje: as futuras (venda antecipada) não são a noite de referência da Saúde noite = (u && u[0] && u[0].noite) || agora; }
     const f = await db.sel('pt_fontes', { noite: 'eq.' + noite });
     const tk = await lerTokens(env, db);
     return json({
