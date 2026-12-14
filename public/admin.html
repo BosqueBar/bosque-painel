@@ -547,11 +547,20 @@ async function abaSaude() {
   carregarConferencia();
   document.getElementById('bt-sy-ver').onclick = verEventosSympla;
   document.getElementById('bt-sy-var').onclick = varreduraApi;
+  document.getElementById('bt-sy-cod').onclick = function () {
+    const box = document.getElementById('res-cod'), t = document.getElementById('sy-cod').value;
+    if (!t.trim()) { box.textContent = 'Escreva a data e o código.'; return; }
+    box.textContent = 'Conferindo na Sympla e lendo (pode levar um minuto)…';
+    chamar('POST', '/api/admin/sympla-codigos', { texto: t }).then(function (r) {
+      box.innerHTML = r.resultado.map(function (x) { return '<div style="margin:4px 0;' + (x.erro ? 'color:#B3261E' : '') + '">' + esc(x.dia ? x.dia.split('-').reverse().join('/') : '') + ' · ' + esc(x.id || '') + ' · ' + esc(x.erro || ((x.nome || '') + ' — ' + x.estado)) + (x.linha ? esc(x.linha) : '') + '</div>'; }).join('');
+    }).catch(function (e) { box.innerHTML = '<span style="color:#B3261E">' + esc(e.message || 'Falhou.') + '</span>'; });
+  };
 }
 function cartaoSympla(noite) {
   return '<div class="card" style="margin-top:12px"><p class="b-st">Sympla: eventos da noite</p>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:0 0 10px">Se a venda antecipada do painel estiver menor que a da Sympla, a noite pode ter mais de um evento na Sympla. Veja a lista e marque todos os que devem ser somados.</p>' +
-    '<input type="date" id="sy-dia" value="' + esc(noite || '') + '" style="margin-bottom:10px"> <button class="bt sec" id="bt-sy-ver">Ver eventos desta data</button> <button class="bt sec" id="bt-sy-var">Varredura da API</button><div id="res-sy" style="margin-top:10px;font-size:13px"></div><pre id="res-var" style="font-size:11px;white-space:pre-wrap;word-break:break-all;margin-top:10px"></pre></div>';
+    '<input type="date" id="sy-dia" value="' + esc(noite || '') + '" style="margin-bottom:10px"> <button class="bt sec" id="bt-sy-ver">Ver eventos desta data</button> <button class="bt sec" id="bt-sy-var">Varredura da API</button><div id="res-sy" style="margin-top:10px;font-size:13px"></div>' +
+    '<p style="font-size:13px;margin:14px 0 6px"><b>Informar o código do evento na Sympla</b> (uma noite por linha, data e código):</p><textarea id="sy-cod" rows="3" placeholder="21/12 3615802" style="width:100%;box-sizing:border-box"></textarea><button class="bt" id="bt-sy-cod" style="margin-top:6px">Guardar códigos e ler agora</button><div id="res-cod" style="margin-top:8px;font-size:13px"></div><pre id="res-var" style="font-size:11px;white-space:pre-wrap;word-break:break-all;margin-top:10px"></pre></div>';
 }
 async function varreduraApi() {
   const box = document.getElementById('res-var'), dia = document.getElementById('sy-dia').value;

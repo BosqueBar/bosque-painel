@@ -5,7 +5,7 @@ import { agoraBR, decidirModo, calendarioDb } from './coletor.js';
 import { somarDias, diaSemana } from './util.js';
 import { converterLinha } from './historico.js';
 import { noitesParaRefazer, noitesAnteriores, lerConferido, enviarParaPlanilha, exportarConfigurado } from './exportar.js';
-import { eventosDaData, eventosAbertosCache, idsGuardados , varreduraSympla } from './fontes/sympla.js';
+import { eventosDaData, eventosAbertosCache, idsGuardados, eventoPorId, varreduraSympla } from './fontes/sympla.js';
 import { coletarNoite, consolidarNoite, rodarFuturas } from './coletor.js';
 
 const json = (obj, status, extra) => new Response(JSON.stringify(obj), {
@@ -303,6 +303,28 @@ async function admin(request, url, env, db, p) {
       token_zig: { guardado: !!tk.zig_token, atualizado_em: tk.zig_token ? tk.zig_token.atualizado_em : null, variavel_antiga: !!env.ZIG_TOKEN },
       tokens_porta: DIAS_TOKEN.map((d) => ({ dia: d, guardado: !!tk['st_token_' + d], atualizado_em: tk['st_token_' + d] ? tk['st_token_' + d].atualizado_em : null, variavel_antiga: !!env['SUPERTICKET_TOKEN_' + d] }))
     });
+  }
+  if (rota === 'sympla-codigos' && request.method === 'POST') { // a Annie informa "dia + código do evento na Sympla"; o app confere data e nome na Sympla, guarda e já lê a venda
+    if (!env.SYMPLA_TOKEN) throw new Error('Falta o token da Sympla na Cloudflare.');
+    const hoje = agoraBR().dia, saida = [];
+    for (const linha of String(b.texto || '').split('\n').map((x) => x.trim()).filter(Boolean)) {
+      const m = linha.match(/(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?\D+(\d{5,9})/);
+      if (!m) { saida.push({ linha, erro: 'Não entendi. Escreva assim: 21/12 3615802' }); continue; }
+      const mm = m[2].padStart(2, '0'), dd = m[1].padStart(2, '0');
+      let ano = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : hoje.slice(0, 4);
+      let dia = ano + '-' + mm + '-' + dd;
+      if (!m[3] && dia < hoje) dia = (Number(ano) + 1) + '-' + mm + '-' + dd;
+      if (!DATA.test(dia)) { saida.push({ linha, erro: 'Data inválida.' }); continue; }
+      try {
+        const ev = await eventoPorId(env.SYMPLA_TOKEN, m[4]);
+        if (ev.inicio.substring(0, 10) !== dia) { saida.push({ dia, id: m[4], erro: 'Esse código é de outro dia: ' + ev.inicio.substring(0, 10).split('-').reverse().join('/') + ' (' + ev.nome + ').' }); continue; }
+        await db.ins('pt_config', [{ chave: 'sympla_evento_' + dia, valor: ev.id, atualizado_em: new Date().toISOString() }], { upsert: true, conflito: 'chave' });
+        let lida = 'guardado';
+        try { const rr = await coletarNoite(env, db, dia, { forcar: true, fontes: ['sympla'] }); lida = rr.resultados && rr.resultados.sympla && rr.resultados.sympla.ok ? 'guardado e lido' : 'guardado; leitura com erro: ' + String((rr.resultados && rr.resultados.sympla && rr.resultados.sympla.erro) || '').slice(0, 120); } catch (e) { lida = 'guardado; leitura com erro: ' + String((e && e.message) || e).slice(0, 120); }
+        saida.push({ dia, id: ev.id, nome: ev.nome, estado: lida });
+      } catch (e) { saida.push({ dia, id: m[4], erro: String((e && e.message) || e).slice(0, 160) }); }
+    }
+    return json({ ok: true, resultado: saida });
   }
   if (rota === 'sympla-eventos' && request.method === 'GET') { // eventos da Sympla numa data + os que estão sendo somados
     const dia = String(url.searchParams.get('dia') || '');

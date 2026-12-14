@@ -51,6 +51,13 @@ export async function eventosAbertosCache(token, db, desde) {
   try { await db.ins('pt_config', [{ chave, valor: JSON.stringify({ em, desde, itens }), atualizado_em: new Date().toISOString() }], { upsert: true, conflito: 'chave' }); } catch (e) { /* cache é só conveniência */ }
   return { itens, em };
 }
+// Um evento pela sua ID (confere data e nome antes de guardar à mão).
+export async function eventoPorId(token, id) {
+  const j = await buscarJson(BASE + '/events/' + encodeURIComponent(id), { headers: { s_token: token } }, 20000);
+  const e = j && (j.data || j);
+  if (!e || !e.start_date) throw new Error('A Sympla não devolveu o evento ' + id + '.');
+  return { id: String(e.id || id), nome: String(e.name || ''), inicio: String(e.start_date || '').replace(' ', 'T').substring(0, 16) };
+}
 // Ids guardados para a noite (um ou vários, separados por vírgula).
 export async function idsGuardados(db, dia) {
   const g = await db.sel('pt_config', { select: 'valor', chave: 'eq.sympla_evento_' + dia });
