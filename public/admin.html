@@ -211,7 +211,7 @@ function resumoDias(p) {
   return d + ((p.datas || []).length ? ' + ' + p.datas.map(dataBR).join(', ') : '');
 }
 function listaPessoas(extra) {
-  el().innerHTML = (extra || '') + '<div style="margin-bottom:12px" class="acoes"><button class="bt" data-a="nova">+ Nova pessoa</button><button class="bt sec" data-a="lote">Cadastrar várias de uma vez</button><button class="bt sec" data-a="todostroca">Pedir troca de PIN a todos</button></div>' +
+  el().innerHTML = (extra || '') + '<div style="margin-bottom:12px" class="acoes"><button class="bt" data-a="nova">+ Nova pessoa</button><button class="bt sec" data-a="lote">Cadastrar várias de uma vez</button><button class="bt sec" data-a="dataextra">Liberar uma data para um grupo</button><button class="bt sec" data-a="todostroca">Pedir troca de PIN a todos</button></div>' +
     '<input id="busca" type="search" placeholder="Buscar por nome ou modelo (ex.: Rodrigo, Full, Sexta)" value="' + esc(BUSCA) + '" style="margin-bottom:12px">' +
     '<div id="lista-p">' + conteudoLista() + '</div>';
   el().onclick = acaoPessoa;
@@ -264,6 +264,7 @@ async function acaoPessoa(ev) {
   try {
     if (a === 'nova') return formPessoa(null);
     if (a === 'lote') return formLote();
+    if (a === 'dataextra') return formDataExtra();
     if (a === 'todostroca') { if (!confirm('Pedir a TODAS as pessoas (menos administradores) que escolham um PIN novo no próximo acesso? Quem já trocou o PIN vai precisar escolher de novo.')) return; const j = await chamar('POST', '/api/admin/pessoas-exigir-troca', {}); alert(j.total + ' pessoa(s) vão escolher um PIN novo no próximo acesso.'); return; }
     if (a === 'troca') { if (!confirm(p.nome + ' vai precisar escolher um PIN novo no próximo acesso (o PIN atual continua valendo até lá). Confirmar?')) return; await chamar('POST', '/api/admin/pessoas/' + id + '/exigir-troca', {}); alert('Pronto: ' + p.nome + ' escolhe um PIN novo no próximo acesso.'); return; }
     if (a === 'editar') return formPessoa(p);
@@ -346,6 +347,22 @@ function interpretarLinha(txt) {
   else Object.keys(DIA_NOME).forEach(function (k) { if (diasTxt.indexOf(k) >= 0) dias.push(DIA_NOME[k]); });
   if (!dias.length) modelos.forEach(function (m) { (MODELOS[m] ? MODELOS[m].dias : []).forEach(function (d) { if (dias.indexOf(d) < 0) dias.push(d); }); });
   return { nome: nome, modelo: modelos[0] || '', modelos: modelos, dias: dias, pin: pin, acessoTxt: cols[1], diasTxt: cols[2] || '' };
+}
+function formDataExtra() {
+  const op = Object.keys(MODELOS).filter(function (k) { return k !== 'admin'; }).map(function (k) { return '<option value="' + esc(k) + '">' + esc(MODELOS[k].rotulo || k) + '</option>'; }).join('');
+  el().innerHTML = '<div class="card"><p class="b-st">Liberar uma data para um grupo</p><p style="font-size:13px;color:var(--text-secondary);margin:0 0 10px">Soma a data nos acessos de todas as pessoas <b>ativas</b> do grupo escolhido (quem está desativado fica de fora). Serve para um dia extra ou feriado, como uma quarta.</p>' +
+    '<label class="l">Grupo</label><select id="de-mod">' + op + '</select><label class="l">Data</label><input type="date" id="de-dia">' +
+    '<p class="erro" id="de-erro"></p><div id="de-res" style="font-size:13px;margin:8px 0"></div><div class="acoes"><button class="bt" id="de-ok">Liberar a data</button><button class="bt sec" id="de-tira">Tirar a data</button><button class="bt sec" id="de-volta">Voltar</button></div></div>';
+  function enviar(remover) {
+    const modelo = document.getElementById('de-mod').value, data = document.getElementById('de-dia').value, erro = document.getElementById('de-erro'); erro.textContent = '';
+    if (!data) { erro.textContent = 'Escolha a data.'; return; }
+    chamar('POST', '/api/admin/pessoas-data-extra', { modelo: modelo, data: data, remover: !!remover }).then(function (r) {
+      document.getElementById('de-res').innerHTML = '<b>' + (remover ? 'Data tirada de ' : 'Data liberada para ') + r.feitas.length + ' pessoa(s):</b> ' + esc(r.feitas.join(', ') || 'ninguém') + (r.ja_estavam.length ? '<br><span style="color:var(--text-muted)">' + (remover ? 'Já não tinham a data: ' : 'Já tinham a data: ') + esc(r.ja_estavam.join(', ')) + '</span>' : '');
+    }).catch(function (e) { erro.textContent = e.message || 'Falhou.'; });
+  }
+  document.getElementById('de-ok').onclick = function () { enviar(false); };
+  document.getElementById('de-tira').onclick = function () { enviar(true); };
+  document.getElementById('de-volta').onclick = function () { abaPessoas(); };
 }
 function formLote() {
   el().innerHTML = '<div class="card"><p class="b-st">Cadastrar várias pessoas de uma vez</p>' +

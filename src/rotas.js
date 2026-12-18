@@ -188,6 +188,22 @@ async function admin(request, url, env, db, p) {
     if (itens.length) await db.ins('pt_painel', itens, { upsert: true, conflito: 'noite' });
     return json({ ok: true, importadas: itens.length, noites: itens.map((x) => x.noite).sort(), puladas });
   }
+  if (rota === 'pessoas-data-extra' && request.method === 'POST') { // libera (ou tira) uma data avulsa para todas as pessoas ativas de um modelo (ex.: sócios BSQNT numa quarta de feriado)
+    const modelo = String(b.modelo || ''), data = String(b.data || '');
+    if (!MODELOS[modelo] || modelo === 'admin') throw new Error('Escolha um grupo de acesso.');
+    if (!DATA.test(data)) throw new Error('Data inválida.');
+    const todas = ((await db.sel('pt_pessoas', { select: 'id,nome,datas,ativo', modelo: 'eq.' + modelo })) || []).filter((x) => x.ativo);
+    const feitas = [], ja = [];
+    for (const x of todas) {
+      const atual = Array.isArray(x.datas) ? x.datas : [];
+      const tem = atual.includes(data);
+      if (b.remover ? !tem : tem) { ja.push(x.nome); continue; }
+      const novas = b.remover ? atual.filter((d) => d !== data) : [...atual, data].sort();
+      await db.upd('pt_pessoas', { id: 'eq.' + x.id }, { datas: novas });
+      feitas.push(x.nome);
+    }
+    return json({ ok: true, data, modelo, feitas, ja_estavam: ja });
+  }
   if (rota === 'pessoas-lote' && request.method === 'POST') {
     const lista = Array.isArray(b.pessoas) ? b.pessoas.slice(0, 100) : [];
     if (!lista.length) throw new Error('Nenhuma pessoa para cadastrar.');
