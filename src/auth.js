@@ -104,7 +104,7 @@ export function permissoes(p) {
 
 // ---------- o que cada permissão enxerga (filtrado NO SERVIDOR: o que não pode ver nem chega ao aparelho) ----------
 const CAMPOS_BASE = ['evento', 'data', 'atualizado_em'];
-const CAMPOS_CONTAGEM = ['pessoas_na_casa', 'entradas_total', 'saidas_total', 'saidas_feminino', 'saidas_masculino', 'saidas_fonte', 'na_casa_agora', 'na_casa_agora_feminino', 'na_casa_agora_masculino', 'falta_entrar_antecipado', 'falta_entrar_antecipado_feminino', 'falta_entrar_antecipado_masculino',
+const CAMPOS_CONTAGEM = ['pessoas_na_casa', 'entradas_total', 'saidas_total', 'saidas_feminino', 'saidas_masculino', 'saidas_fonte', 'na_casa_agora', 'na_casa_agora_feminino', 'na_casa_agora_masculino', 'na_casa_agora_sem_genero', 'entradas_feminino', 'entradas_masculino', 'ocupacao_em', 'lotacao_maxima', 'minimo_feminino', 'falta_entrar_antecipado', 'falta_entrar_antecipado_feminino', 'falta_entrar_antecipado_masculino',
   'falta_entrar_porta_feminino', 'falta_entrar_porta_masculino', 'na_casa_feminino', 'na_casa_masculino',
   'cortesia_validada_feminino', 'cortesia_validada_masculino', 'cortesia_validada_sem_genero',
   'lista_convidados', 'lista_convidados_feminino', 'lista_convidados_masculino', 'lista_convidados_sem_genero', 'lista_entraram', 'entradas_por_hora',

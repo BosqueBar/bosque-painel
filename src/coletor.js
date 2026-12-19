@@ -97,25 +97,38 @@ async function saidasDaPorta(db, dia) {
   } catch (e) { return null; }
 }
 
-// Na casa agora = entradas − saídas. Fonte das saídas: a UGO e o contador da porta medem a mesma coisa; vale a maior, sem somar.
+// Na casa agora. Fonte principal: a lotação ao vivo da UGO (entradas dos tablets, saídas do contador da porta, por gênero;
+// quem sai e volta conta de novo, então entradas − saídas = dentro). Sem ela, vale entradas do painel − saídas
+// (a maior entre o relatório da UGO e o contador do Sistema Porta, sem somar: medem as mesmas pessoas).
 export async function aplicarSaidas(db, dia, painel, ugo) {
   const u = ugo || {};
+  const o = u.ocupacao;
+  if (o) {
+    painel.entradas_total = o.entraram_f + o.entraram_m + o.entraram_sem_genero;
+    painel.entradas_feminino = o.entraram_f; painel.entradas_masculino = o.entraram_m;
+    painel.saidas_total = o.sairam_f + o.sairam_m;
+    painel.saidas_feminino = o.sairam_f; painel.saidas_masculino = o.sairam_m;
+    painel.na_casa_agora = o.dentro;
+    painel.na_casa_agora_feminino = o.dentro_f; painel.na_casa_agora_masculino = o.dentro_m; painel.na_casa_agora_sem_genero = o.dentro_sem_genero;
+    painel.saidas_fonte = 'ugo_ao_vivo';
+    painel.ocupacao_em = o.calculado_em || '';
+    painel.lotacao_maxima = o.lotacao_maxima; painel.minimo_feminino = o.minimo_feminino;
+    return;
+  }
   const su = { f: u.saidas_ugo_f || 0, m: u.saidas_ugo_m || 0, total: u.saidas_ugo || 0 };
   const sp = await saidasDaPorta(db, dia);
   const usa = sp && sp.total > su.total ? sp : su;
-  const fonte = !usa.total ? '' : (usa === sp ? 'porta' : 'ugo');
   const entradas = painel.pessoas_na_casa || 0;
-  const sem = Math.max(0, usa.total - usa.f - usa.m); // saída sem gênero: sai de quem não tem gênero conhecido, sem mexer nas barras
   painel.entradas_total = entradas;
+  painel.entradas_feminino = painel.na_casa_feminino || 0; painel.entradas_masculino = painel.na_casa_masculino || 0;
   painel.saidas_total = usa.total;
   painel.saidas_feminino = usa.f; painel.saidas_masculino = usa.m;
-  painel.saidas_fonte = fonte;
+  painel.saidas_fonte = !usa.total ? '' : (usa === sp ? 'porta' : 'ugo');
   painel.na_casa_agora = Math.max(0, entradas - usa.total);
-  painel.na_casa_agora_feminino = Math.max(0, (painel.na_casa_feminino || 0) - usa.f);
-  painel.na_casa_agora_masculino = Math.max(0, (painel.na_casa_masculino || 0) - usa.m);
+  painel.na_casa_agora_feminino = Math.max(0, painel.entradas_feminino - usa.f);
+  painel.na_casa_agora_masculino = Math.max(0, painel.entradas_masculino - usa.m);
   painel.saidas_ugo_detectada = u.campo_saida_ugo || '';
   painel.saidas_porta_lida = sp !== null;
-  return sem;
 }
 
 export async function consolidarNoite(db, dia) {

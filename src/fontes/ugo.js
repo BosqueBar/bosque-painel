@@ -148,13 +148,31 @@ async function uidDaSessao(env, db, dia) {
   return null;
 }
 
+// Lotação ao vivo da UGO (entradas dos tablets e saídas contadas pela porta), por gênero. A UGO refaz a conta a cada 5 s.
+export async function lerOcupacao(env, uid) {
+  const j = await get(env, '/api/v1/event/' + uid + '/occupancy');
+  const d = (j && j.data) || {};
+  const n = (x) => Math.max(0, Number(x) || 0);
+  const nulo = (x) => (x === null || x === undefined ? null : Number(x));
+  return {
+    dentro: n(d.inside), dentro_f: n(d.insideWoman), dentro_m: n(d.insideMan), dentro_sem_genero: n(d.insideNotInformed),
+    entraram_f: n(d.enteredWoman), entraram_m: n(d.enteredMan), entraram_sem_genero: n(d.enteredNotInformed),
+    sairam_f: n(d.exitedWoman), sairam_m: n(d.exitedMan),
+    lotacao_maxima: nulo(d.maxCapacity), minimo_feminino: nulo(d.minFemalePercent),
+    calculado_em: String(d.calculatedAt || ''), lido_em: new Date().toISOString()
+  };
+}
+
 // hashes: { pagos: [...], cortesia: [...] } (e-mails da Sympla já em hash). Devolve só contagens.
 export async function coletarUgo(env, db, dia, hashes) {
   if (!env.UGO_CLIENT_B2B) throw new Error('falta a variável UGO_CLIENT_B2B');
   const uid = await uidDaSessao(env, db, dia);
   if (!uid) return { semSessao: true, dia };
+  let ocupacao = null, ocupacaoErro = '';
+  try { ocupacao = await lerOcupacao(env, uid); } catch (e) { ocupacaoErro = String((e && e.message) || e).slice(0, 160); } // a lotação nunca derruba a leitura da lista
   const j = await get(env, '/api/v1/ticket/event/' + uid + '/invites-report');
   const r = contarCortesiaLista(j.data || [], dia);
+  if (ocupacao) r.ocupacao = ocupacao; else r.ocupacao_erro = ocupacaoErro;
   Object.assign(r, contarSaidasUgo(j.data || []));
   const temHash = hashes && ((hashes.pagos || []).length || (hashes.cortesia || []).length);
   if (temHash) {
