@@ -68,6 +68,25 @@ export function contarCortesiaLista(convites, dia) {
   return r;
 }
 
+// Saídas informadas pela UGO no relatório de convites: conta quem tem um campo de saída preenchido
+// (nome ainda a confirmar com a UGO: aceita checkOutAt, exitAt, saidaEm etc.). Sem o campo, devolve 0 e campo_saida_ugo vazio.
+const CAMPO_SAIDA = /(check.?out|exit|sa[ií]da|left)/i;
+export function contarSaidasUgo(convites) {
+  const r = { saidas_ugo: 0, saidas_ugo_f: 0, saidas_ugo_m: 0, saidas_ugo_sem_genero: 0, campo_saida_ugo: '' };
+  const vistos = new Set();
+  for (const c of convites || []) {
+    const k = Object.keys(c || {}).find((x) => CAMPO_SAIDA.test(x) && c[x] && String(c[x]).toLowerCase() !== 'false');
+    if (!k) continue;
+    const id = String(c.inviteUid || '') || (norm(c.name) + '|' + c[k]);
+    if (vistos.has(id)) continue;
+    vistos.add(id);
+    r.campo_saida_ugo = k; r.saidas_ugo++;
+    const g = classificarGeneroPorNome(c.name);
+    if (g === 'F') r.saidas_ugo_f++; else if (g === 'M') r.saidas_ugo_m++; else r.saidas_ugo_sem_genero++;
+  }
+  return r;
+}
+
 // Ingressos da UGO COM check-in cujo e-mail (em hash) é de comprador da Sympla. Pago tem prioridade se o e-mail estiver nos dois.
 export async function contarSymplaPorHash(ingressos, hashPagos, hashCortesia, dia, hashSemLista) {
   const r = { sympla_entradas: 0, sympla_entradas_f: 0, sympla_entradas_m: 0, sympla_entradas_sem_genero: 0,
@@ -136,6 +155,7 @@ export async function coletarUgo(env, db, dia, hashes) {
   if (!uid) return { semSessao: true, dia };
   const j = await get(env, '/api/v1/ticket/event/' + uid + '/invites-report');
   const r = contarCortesiaLista(j.data || [], dia);
+  Object.assign(r, contarSaidasUgo(j.data || []));
   const temHash = hashes && ((hashes.pagos || []).length || (hashes.cortesia || []).length);
   if (temHash) {
     try {

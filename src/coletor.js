@@ -81,6 +81,43 @@ async function atualizarFonte(env, db, dia, fonte, antes, hashes) {
 }
 
 // Junta o que está guardado das 4 fontes e grava o painel da noite (pt_painel).
+// Saídas contadas pelos seguranças no Sistema Porta (tabelas pp_*, mesmo banco). Só leitura; se falhar, o painel segue sem elas.
+async function saidasDaPorta(db, dia) {
+  try {
+    const n = await db.sel('pp_noites', { select: 'id', dia: 'eq.' + dia, treino: 'eq.false' });
+    if (!n || !n[0]) return null;
+    let f = 0, m = 0, off = 0;
+    for (let i = 0; i < 20; i++) {
+      const p = await db.sel('pp_entradas', { select: 'tipo', noite_id: 'eq.' + n[0].id, desfeita_em: 'is.null', tipo: 'in.(saida_f,saida_m)', order: 'id.asc', limit: 1000, offset: off });
+      for (const x of p || []) { if (x.tipo === 'saida_f') f++; else m++; }
+      if (!p || p.length < 1000) break;
+      off += 1000;
+    }
+    return { f, m, total: f + m };
+  } catch (e) { return null; }
+}
+
+// Na casa agora = entradas − saídas. Fonte das saídas: a UGO e o contador da porta medem a mesma coisa; vale a maior, sem somar.
+export async function aplicarSaidas(db, dia, painel, ugo) {
+  const u = ugo || {};
+  const su = { f: u.saidas_ugo_f || 0, m: u.saidas_ugo_m || 0, total: u.saidas_ugo || 0 };
+  const sp = await saidasDaPorta(db, dia);
+  const usa = sp && sp.total > su.total ? sp : su;
+  const fonte = !usa.total ? '' : (usa === sp ? 'porta' : 'ugo');
+  const entradas = painel.pessoas_na_casa || 0;
+  const sem = Math.max(0, usa.total - usa.f - usa.m); // saída sem gênero: sai de quem não tem gênero conhecido, sem mexer nas barras
+  painel.entradas_total = entradas;
+  painel.saidas_total = usa.total;
+  painel.saidas_feminino = usa.f; painel.saidas_masculino = usa.m;
+  painel.saidas_fonte = fonte;
+  painel.na_casa_agora = Math.max(0, entradas - usa.total);
+  painel.na_casa_agora_feminino = Math.max(0, (painel.na_casa_feminino || 0) - usa.f);
+  painel.na_casa_agora_masculino = Math.max(0, (painel.na_casa_masculino || 0) - usa.m);
+  painel.saidas_ugo_detectada = u.campo_saida_ugo || '';
+  painel.saidas_porta_lida = sp !== null;
+  return sem;
+}
+
 export async function consolidarNoite(db, dia) {
   const f = await lerFontes(db, dia);
   const d = (n) => (f[n] && f[n].dados) || null;
@@ -90,6 +127,7 @@ export async function consolidarNoite(db, dia) {
   const frescor = {};
   for (const n of FONTES) frescor[n] = f[n] ? { atualizado_em: f[n].atualizado_em, tentativa_em: f[n].tentativa_em, erro: f[n].erro || '' } : null;
   painel.fontes = frescor;
+  try { await aplicarSaidas(db, dia, painel, d('ugo')); } catch (e) { /* sem saídas */ }
   // correção manual da bilheteria (estorno etc.): a Annie informa o total certo na administração; a porta fica com a diferença para a Sympla
   try {
     const c = await db.sel('pt_config', { select: 'valor', chave: 'eq.correcao_bilheteria_' + dia });
