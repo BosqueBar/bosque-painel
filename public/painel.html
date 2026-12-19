@@ -242,7 +242,7 @@ function renderizar(d, hoje, noite, aoVivo, proxima) {
   document.getElementById('nome-evento').textContent = d.evento || 'Bosque · painel ao vivo';
   document.getElementById('atualizado').textContent = aoVivo ? 'Atualizado ' + tempoRelativo(d.atualizado_em) : 'Última atualização registrada: ' + tempoRelativo(d.atualizado_em);
 
-  const temSaida = d.na_casa_agora !== undefined && Number(d.saidas_total) > 0;
+  const temSaida = d.na_casa_agora !== undefined; // sempre mostra Entraram / Saíram / Na casa agora quando o painel já traz esses números
   const feminino = Number(temSaida ? d.na_casa_agora_feminino : d.na_casa_feminino) || 0, masculino = Number(temSaida ? d.na_casa_agora_masculino : d.na_casa_masculino) || 0;
   const totalGenero = feminino + masculino;
   const pctFem = totalGenero ? Math.round((feminino / totalGenero) * 100) : 0;
