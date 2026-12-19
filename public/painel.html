@@ -278,7 +278,10 @@ function renderizar(d, hoje, noite, aoVivo, proxima) {
       '<div class="bar"><div class="bar-pink" style="width:' + pctFem + '%"></div><div class="bar-blue" style="width:' + pctMasc + '%"></div></div>' +
       '<div class="b-pc"><span><span class="dot" style="background:var(--pink)"></span>Feminino ' + pctFem + '%</span><span><span class="dot" style="background:var(--blue)"></span>Masculino ' + pctMasc + '%</span></div>' +
       '<table class="b-table"><tr><th></th><th>Fem.</th><th>Masc.</th></tr>' +
-      '<tr><td>Na casa</td><td class="n">' + fmt(feminino) + '</td><td class="n">' + fmt(masculino) + '</td></tr>' +
+      (temSaida ? '<tr><td>Entraram</td><td class="n">' + fmt(d.na_casa_feminino) + '</td><td class="n">' + fmt(d.na_casa_masculino) + '</td></tr>' +
+        '<tr><td>Saíram</td><td class="n">' + fmt(d.saidas_feminino) + '</td><td class="n">' + fmt(d.saidas_masculino) + '</td></tr>' +
+        '<tr><td><b>Na casa agora</b></td><td class="n"><b>' + fmt(feminino) + '</b></td><td class="n"><b>' + fmt(masculino) + '</b></td></tr>'
+        : '<tr><td>Na casa</td><td class="n">' + fmt(feminino) + '</td><td class="n">' + fmt(masculino) + '</td></tr>') +
       '<tr><td>Cortesia validada</td><td class="n">' + fmt(cvF) + '</td><td class="n">' + fmt(cvM) + '</td></tr>' +
       '<tr><td>Falta entrar (antecipado)</td><td class="n">' + fmt(d.falta_entrar_antecipado_feminino) + '</td><td class="n">' + fmt(d.falta_entrar_antecipado_masculino) + '</td></tr></table>' +
       (cvS ? '<p class="b-nota">+ ' + fmt(cvS) + ' cortesia sem gênero identificado</p>' : '') + '</div>' : '') +
