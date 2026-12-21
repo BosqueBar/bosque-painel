@@ -260,8 +260,20 @@ function renderizar(d, hoje, noite, aoVivo, proxima) {
   const graficos = (mapaEntradas ? htmlGrafico('Horário de entrada', mapaEntradas, '#2B4E2F', '#1B3A1E', 'qtd') : '') +
     (mapaConsumo ? htmlGrafico('Consumo do bar por hora', mapaConsumo, '#B98A2E', '#8A6420', 'moeda') : '');
 
+  function horaBR(iso) { try { var t = new Date(iso); if (isNaN(t)) return String(iso).slice(11, 16); return t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }); } catch (e) { return String(iso).slice(11, 16); } }
+  let avisos = '';
+  if (perm.contagem && temSaida) {
+    const lot = Number(d.lotacao_maxima) || 0, dentro = Number(d.na_casa_agora) || 0;
+    const caixa = function (txt, cor, fundo) { return '<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:600;color:' + cor + ';background:' + fundo + '">' + txt + '</div>'; };
+    if (lot > 0 && dentro >= lot) avisos += caixa('Lotação máxima atingida: ' + fmt(dentro) + ' de ' + fmt(lot) + ' na casa', '#8A1F1F', '#F8E1E1');
+    else if (lot > 0 && dentro >= lot * 0.9) avisos += caixa('Perto da lotação máxima: ' + fmt(dentro) + ' de ' + fmt(lot) + ' (faltam ' + fmt(lot - dentro) + ')', '#7A5410', '#FBF0D5');
+    let mf = Number(d.minimo_feminino) || 0; if (mf > 0 && mf <= 1) mf = mf * 100;
+    const tg = feminino + masculino;
+    if (mf > 0 && tg >= 50) { const pf = Math.round(feminino / tg * 1000) / 10; if (pf < mf) avisos += caixa('Mulheres abaixo do mínimo: ' + String(pf).replace('.', ',') + '% na casa (mínimo ' + String(mf).replace('.', ',') + '%)', '#7A5410', '#FBF0D5'); }
+  }
+
   const heroTopo = perm.contagem ? '<div class="b-hero">' +
-      '<div><p class="label">Na casa</p><p class="b-big">' + fmt(temSaida ? d.na_casa_agora : d.pessoas_na_casa) + '</p>' + (temSaida ? '<p class="b-tm" style="margin:2px 0 0">Entraram <b>' + fmt(d.entradas_total) + '</b> · Saíram <b>' + fmt(d.saidas_total) + '</b>' + (d.saidas_fonte === 'ugo_ao_vivo' && d.ocupacao_em ? '<br><span style="font-size:11px;color:var(--text-muted)">pela UGO às ' + String(d.ocupacao_em).slice(11, 16) + '</span>' : '') + '</p>' : '') + '</div>' +
+      '<div><p class="label">Na casa</p><p class="b-big">' + fmt(temSaida ? d.na_casa_agora : d.pessoas_na_casa) + '</p>' + (temSaida ? '<p class="b-tm" style="margin:2px 0 0">Entraram <b>' + fmt(d.entradas_total) + '</b> · Saíram <b>' + fmt(d.saidas_total) + '</b>' + (d.saidas_fonte === 'ugo_ao_vivo' && d.ocupacao_em ? '<br><span style="font-size:11px;color:var(--text-muted)">pela UGO às ' + horaBR(d.ocupacao_em) + '</span>' : '') + '</p>' : '') + '</div>' +
       '<div class="r"><p class="label">Falta entrar</p><b>' + fmt(d.falta_entrar_antecipado) + '</b></div></div>' : '';
   const chips = perm.bilheteria ? '<div class="b-chips"' + (perm.contagem ? '' : ' style="margin-top:0;padding-top:0;border-top:0"') + '>' +
       '<div class="b-chip">Antecipado<b>' + fmt(d.quantidade_checkin_sympla) + ' <em>/ ' + (Number(d.venda_sympla_estimada) > 0 && d.venda_sympla_fonte !== 'ugo' ? '≈' : '') + fmt(d.quantidade_venda_sympla) + '</em></b></div>' +
@@ -272,7 +284,7 @@ function renderizar(d, hoje, noite, aoVivo, proxima) {
   conteudo.innerHTML =
     (!aoVivo ? '<span class="badge-passado">Evento passado</span>' : '') +
     htmlFontes(d.fontes, aoVivo) +
-    ((heroTopo || chips) ? '<div class="card">' + heroTopo + chips + notaEst + '</div>' : '') +
+    ((heroTopo || chips) ? '<div class="card">' + avisos + heroTopo + chips + notaEst + '</div>' : '') +
     dinheiro +
     (perm.contagem ? '<div class="card-outline"><p class="b-st">Gênero</p>' +
       '<div class="bar"><div class="bar-pink" style="width:' + pctFem + '%"></div><div class="bar-blue" style="width:' + pctMasc + '%"></div></div>' +
