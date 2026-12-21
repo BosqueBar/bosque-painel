@@ -4,7 +4,7 @@ import { coletarSympla, eventosAbertosCache } from './fontes/sympla.js';
 import { coletarZigIngressos } from './fontes/zig_ingressos.js';
 import { coletarZigBar } from './fontes/zig_bar.js';
 import { coletarUgo } from './fontes/ugo.js';
-import { montarConsolidado } from './consolidado.js';
+import { montarConsolidado, nomeEventoPadrao } from './consolidado.js';
 import { somarDias, diaSemana } from './util.js';
 import { envComTokens } from './auth.js';
 
@@ -135,7 +135,7 @@ export async function consolidarNoite(db, dia) {
   const f = await lerFontes(db, dia);
   const d = (n) => (f[n] && f[n].dados) || null;
   let nomeEvento = '';
-  try { const nn = await db.sel('pt_noites', { select: 'evento', dia: 'eq.' + dia }); nomeEvento = (nn && nn[0] && nn[0].evento) || ''; } catch (e) { /* sem calendário */ }
+  try { const nn = await db.sel('pt_noites', { select: 'evento', dia: 'eq.' + dia }); if (nn && nn[0]) { const x = String(nn[0].evento || '').trim(); nomeEvento = /^BOSQUE\s*-/i.test(x) ? x : nomeEventoPadrao(dia); } } catch (e) { /* sem calendário */ }
   const painel = montarConsolidado(dia, d('sympla'), d('zig_ingressos'), d('zig_bar'), d('ugo'), nomeEvento);
   const frescor = {};
   for (const n of FONTES) frescor[n] = f[n] ? { atualizado_em: f[n].atualizado_em, tentativa_em: f[n].tentativa_em, erro: f[n].erro || '' } : null;
