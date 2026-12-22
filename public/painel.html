@@ -316,7 +316,8 @@ function htmlOrigem(d, perm) {
     ['Lista paga', n('origem_lista_paga')],
     ['Cortesia', cortTotal]
   ];
-  const total = linhas[0][1] + linhas[1][1] + linhas[2][1] + linhas[3][1];
+  if (n('origem_sistema_porta')) linhas.push(['Sistema Porta (lista própria' + (n('origem_sistema_porta_contador') ? ', contador' : '') + ')', n('origem_sistema_porta')]);
+  const total = linhas.reduce(function (a, l) { return a + l[1]; }, 0);
   const maximo = Math.max.apply(null, linhas.map(function (l) { return l[1]; }).concat([1]));
   const barra = function (v) { return '<div style="height:6px;border-radius:3px;background:var(--border);margin-top:4px"><div style="height:6px;border-radius:3px;background:#2B4E2F;width:' + Math.round(v / maximo * 100) + '%"></div></div>'; };
   let h = '<div class="card-outline"><p class="b-st">Por onde entrou</p><table class="b-table">' +

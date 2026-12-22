@@ -3,7 +3,7 @@
 import { coletarSympla, eventosAbertosCache } from './fontes/sympla.js';
 import { coletarZigIngressos } from './fontes/zig_ingressos.js';
 import { coletarZigBar } from './fontes/zig_bar.js';
-import { coletarUgo } from './fontes/ugo.js';
+import { coletarUgo, classificarGeneroPorNome } from './fontes/ugo.js';
 import { montarConsolidado, nomeEventoPadrao } from './consolidado.js';
 import { somarDias, diaSemana } from './util.js';
 import { envComTokens } from './auth.js';
@@ -97,6 +97,38 @@ async function saidasDaPorta(db, dia) {
   } catch (e) { return null; }
 }
 
+// Entradas que só o Sistema Porta conhece (UGO, Sympla e Zig não veem): check-in de nome de lista subida à mão,
+// cortesia autorizada na porta e contador de entrada (sem nome). Venda na porta fica de fora (já conta pela Zig).
+async function entradasSoDaPorta(db, dia) {
+  try {
+    const noites = await db.sel('pp_noites', { select: 'id', dia: 'eq.' + dia, treino: 'eq.false' });
+    if (!noites || !noites.length) return null;
+    const ids = noites.map((n) => n.id).join(',');
+    const pessoas = new Map();
+    for (let off = 0, i = 0; i < 20; i++, off += 1000) {
+      const p = await db.sel('pp_pessoas', { select: 'id,nome,fonte,origem', noite_id: 'in.(' + ids + ')', or: '(fonte.eq.manual,origem.eq.cortesia)', order: 'id.asc', limit: 1000, offset: off });
+      for (const x of p || []) pessoas.set(x.id, x);
+      if (!p || p.length < 1000) break;
+    }
+    const r = { total: 0, f: 0, m: 0, lista: 0, cortesia: 0, contador: 0 };
+    const vistos = new Set();
+    for (let off = 0, i = 0; i < 20; i++, off += 1000) {
+      const e = await db.sel('pp_entradas', { select: 'pessoa_id,tipo', noite_id: 'in.(' + ids + ')', desfeita_em: 'is.null', order: 'id.asc', limit: 1000, offset: off });
+      for (const x of e || []) {
+        if (x.tipo === 'entrada_f' || x.tipo === 'entrada_m') { r.contador++; r.total++; if (x.tipo === 'entrada_f') r.f++; else r.m++; continue; }
+        const p = x.pessoa_id && pessoas.get(x.pessoa_id);
+        if (!p || vistos.has(p.id)) continue;
+        vistos.add(p.id); r.total++;
+        if (p.origem === 'cortesia') r.cortesia++; else r.lista++;
+        const g = /\(\+\d\)/.test(p.nome || '') ? '' : classificarGeneroPorNome(p.nome); // acompanhante (+1): gênero desconhecido
+        if (g === 'F') r.f++; else if (g === 'M') r.m++;
+      }
+      if (!e || e.length < 1000) break;
+    }
+    return r;
+  } catch (e) { return null; }
+}
+
 // Na casa agora. Fonte principal: a lotação ao vivo da UGO (entradas dos tablets, saídas do contador da porta, por gênero;
 // quem sai e volta conta de novo, então entradas − saídas = dentro). Sem ela, vale entradas do painel − saídas
 // (a maior entre o relatório da UGO e o contador do Sistema Porta, sem somar: medem as mesmas pessoas).
@@ -108,8 +140,10 @@ export async function aplicarSaidas(db, dia, painel, ugo) {
     painel.entradas_feminino = o.entraram_f; painel.entradas_masculino = o.entraram_m;
     painel.saidas_total = o.sairam_f + o.sairam_m;
     painel.saidas_feminino = o.sairam_f; painel.saidas_masculino = o.sairam_m;
-    painel.na_casa_agora = o.dentro;
-    painel.na_casa_agora_feminino = o.dentro_f; painel.na_casa_agora_masculino = o.dentro_m; painel.na_casa_agora_sem_genero = o.dentro_sem_genero;
+    const xp = { t: painel.origem_sistema_porta || 0, f: painel.origem_sistema_porta_f || 0, m: painel.origem_sistema_porta_m || 0 };
+    painel.entradas_total += xp.t; painel.entradas_feminino += xp.f; painel.entradas_masculino += xp.m;
+    painel.na_casa_agora = o.dentro + xp.t;
+    painel.na_casa_agora_feminino = o.dentro_f + xp.f; painel.na_casa_agora_masculino = o.dentro_m + xp.m; painel.na_casa_agora_sem_genero = o.dentro_sem_genero + Math.max(0, xp.t - xp.f - xp.m);
     painel.saidas_fonte = 'ugo_ao_vivo';
     painel.ocupacao_em = o.calculado_em || '';
     painel.lotacao_maxima = o.lotacao_maxima; painel.minimo_feminino = o.minimo_feminino;
@@ -140,6 +174,13 @@ export async function consolidarNoite(db, dia) {
   const frescor = {};
   for (const n of FONTES) frescor[n] = f[n] ? { atualizado_em: f[n].atualizado_em, tentativa_em: f[n].tentativa_em, erro: f[n].erro || '' } : null;
   painel.fontes = frescor;
+  const xp = await entradasSoDaPorta(db, dia);
+  if (xp && xp.total) {
+    painel.origem_sistema_porta = xp.total; painel.origem_sistema_porta_f = xp.f; painel.origem_sistema_porta_m = xp.m;
+    painel.origem_sistema_porta_lista = xp.lista; painel.origem_sistema_porta_cortesia = xp.cortesia; painel.origem_sistema_porta_contador = xp.contador;
+    painel.pessoas_na_casa = (painel.pessoas_na_casa || 0) + xp.total;
+    painel.na_casa_feminino = (painel.na_casa_feminino || 0) + xp.f; painel.na_casa_masculino = (painel.na_casa_masculino || 0) + xp.m;
+  }
   try { await aplicarSaidas(db, dia, painel, d('ugo')); } catch (e) { /* sem saídas */ }
   // correção manual da bilheteria (estorno etc.): a Annie informa o total certo na administração; a porta fica com a diferença para a Sympla
   try {
