@@ -97,33 +97,34 @@ async function saidasDaPorta(db, dia) {
   } catch (e) { return null; }
 }
 
-// Entradas que só o Sistema Porta conhece (UGO, Sympla e Zig não veem): check-in de nome de lista subida à mão,
-// cortesia autorizada na porta e contador de entrada (sem nome). Venda na porta fica de fora (já conta pela Zig).
+// Entradas que só o Sistema Porta conhece (a catraca/UGO, a Sympla e a Zig não registraram):
+//  - qualquer nome validado no Sistema Porta sem registro de catraca/Sympla (lista subida à mão, lista UGO ou ingresso Sympla
+//    validado na porta em vez da catraca, cortesia autorizada na porta);
+//  - contador de entrada (F+/M+, sem nome).
+// Ficam de fora (já contam por outra fonte): quem a carga marcou como entrou pela catraca/Sympla, venda na porta e quem pagou na Zig.
 async function entradasSoDaPorta(db, dia) {
   try {
     const noites = await db.sel('pp_noites', { select: 'id', dia: 'eq.' + dia, treino: 'eq.false' });
     if (!noites || !noites.length) return null;
     const ids = noites.map((n) => n.id).join(',');
-    const pessoas = new Map();
-    for (let off = 0, i = 0; i < 20; i++, off += 1000) {
-      const p = await db.sel('pp_pessoas', { select: 'id,nome,fonte,origem', noite_id: 'in.(' + ids + ')', or: '(fonte.eq.manual,origem.eq.cortesia)', order: 'id.asc', limit: 1000, offset: off });
-      for (const x of p || []) pessoas.set(x.id, x);
-      if (!p || p.length < 1000) break;
-    }
+    const todas = async (tabela, f) => { const r = []; for (let off = 0, i = 0; i < 30; i++, off += 1000) { const p = await db.sel(tabela, Object.assign({ order: 'id.asc', limit: 1000, offset: off }, f)); r.push(...(p || [])); if (!p || p.length < 1000) break; } return r; };
+    const ents = await todas('pp_entradas', { select: 'id,pessoa_id,tipo', noite_id: 'in.(' + ids + ')', desfeita_em: 'is.null' });
+    const pagos = new Set((await todas('pp_pagamentos', { select: 'id,pessoa_id', noite_id: 'in.(' + ids + ')' })).map((x) => x.pessoa_id));
     const r = { total: 0, f: 0, m: 0, lista: 0, cortesia: 0, contador: 0 };
-    const vistos = new Set();
-    for (let off = 0, i = 0; i < 20; i++, off += 1000) {
-      const e = await db.sel('pp_entradas', { select: 'pessoa_id,tipo', noite_id: 'in.(' + ids + ')', desfeita_em: 'is.null', order: 'id.asc', limit: 1000, offset: off });
-      for (const x of e || []) {
-        if (x.tipo === 'entrada_f' || x.tipo === 'entrada_m') { r.contador++; r.total++; if (x.tipo === 'entrada_f') r.f++; else r.m++; continue; }
-        const p = x.pessoa_id && pessoas.get(x.pessoa_id);
-        if (!p || vistos.has(p.id)) continue;
-        vistos.add(p.id); r.total++;
-        if (p.origem === 'cortesia') r.cortesia++; else r.lista++;
-        const g = /\(\+\d\)/.test(p.nome || '') ? '' : classificarGeneroPorNome(p.nome); // acompanhante (+1): gênero desconhecido
-        if (g === 'F') r.f++; else if (g === 'M') r.m++;
-      }
-      if (!e || e.length < 1000) break;
+    const pids = [...new Set(ents.filter((e) => e.pessoa_id).map((e) => e.pessoa_id))];
+    const pessoas = new Map();
+    for (let k = 0; k < pids.length; k += 150) {
+      const p = await db.sel('pp_pessoas', { select: 'id,nome,fonte,origem,entrou_fonte', id: 'in.(' + pids.slice(k, k + 150).join(',') + ')' });
+      for (const x of p || []) pessoas.set(x.id, x);
+    }
+    for (const x of ents) if (x.tipo === 'entrada_f' || x.tipo === 'entrada_m') { r.contador++; r.total++; if (x.tipo === 'entrada_f') r.f++; else r.m++; }
+    for (const id of pids) {
+      const p = pessoas.get(id);
+      if (!p || p.entrou_fonte || pagos.has(id) || p.origem === 'venda_porta' || p.origem === 'bilheteria') continue;
+      r.total++;
+      if (p.origem === 'cortesia') r.cortesia++; else r.lista++;
+      const g = /\(\+\d\)/.test(p.nome || '') ? '' : classificarGeneroPorNome(p.nome); // acompanhante (+1): gênero desconhecido
+      if (g === 'F') r.f++; else if (g === 'M') r.m++;
     }
     return r;
   } catch (e) { return null; }
