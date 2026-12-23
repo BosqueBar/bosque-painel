@@ -139,14 +139,15 @@ export async function aplicarSaidas(db, dia, painel, ugo) {
   const u = ugo || {};
   const o = u.ocupacao;
   if (o) {
-    painel.entradas_total = o.entraram_f + o.entraram_m + o.entraram_sem_genero;
-    painel.entradas_feminino = o.entraram_f; painel.entradas_masculino = o.entraram_m;
+    // Entradas = a mesma conta do resto da tela (Sympla + Zig + cortesia + Sistema Porta = pessoas_na_casa). Da UGO vêm só as SAÍDAS (contador da porta) e a hora.
+    painel.entradas_total = painel.pessoas_na_casa || 0;
+    painel.entradas_feminino = painel.na_casa_feminino || 0; painel.entradas_masculino = painel.na_casa_masculino || 0;
     painel.saidas_total = o.sairam_f + o.sairam_m;
     painel.saidas_feminino = o.sairam_f; painel.saidas_masculino = o.sairam_m;
-    const xp = { t: painel.origem_sistema_porta || 0, f: painel.origem_sistema_porta_f || 0, m: painel.origem_sistema_porta_m || 0 };
-    painel.entradas_total += xp.t; painel.entradas_feminino += xp.f; painel.entradas_masculino += xp.m;
-    painel.na_casa_agora = o.dentro + xp.t;
-    painel.na_casa_agora_feminino = o.dentro_f + xp.f; painel.na_casa_agora_masculino = o.dentro_m + xp.m; painel.na_casa_agora_sem_genero = o.dentro_sem_genero + Math.max(0, xp.t - xp.f - xp.m);
+    painel.na_casa_agora = Math.max(0, painel.entradas_total - painel.saidas_total);
+    painel.na_casa_agora_feminino = Math.max(0, painel.entradas_feminino - o.sairam_f);
+    painel.na_casa_agora_masculino = Math.max(0, painel.entradas_masculino - o.sairam_m);
+    painel.na_casa_agora_sem_genero = Math.max(0, painel.na_casa_agora - painel.na_casa_agora_feminino - painel.na_casa_agora_masculino);
     painel.saidas_fonte = 'ugo_ao_vivo';
     painel.ocupacao_em = o.calculado_em || '';
     painel.lotacao_maxima = o.lotacao_maxima; painel.minimo_feminino = o.minimo_feminino;

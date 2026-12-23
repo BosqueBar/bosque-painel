@@ -298,7 +298,7 @@ function renderizar(d, hoje, noite, aoVivo, proxima) {
         : '<tr><td>Na casa</td><td class="n">' + fmt(feminino) + '</td><td class="n">' + fmt(masculino) + '</td></tr>') +
       '<tr><td>Cortesia validada</td><td class="n">' + fmt(cvF) + '</td><td class="n">' + fmt(cvM) + '</td></tr>' +
       '<tr><td>Falta entrar (antecipado)</td><td class="n">' + fmt(d.falta_entrar_antecipado_feminino) + '</td><td class="n">' + fmt(d.falta_entrar_antecipado_masculino) + '</td></tr></table>' +
-      (cvS ? '<p class="b-nota">+ ' + fmt(cvS) + ' cortesia sem gênero identificado</p>' : '') + '</div>' : '') +
+      (cvS ? '<p class="b-nota">+ ' + fmt(cvS) + ' cortesia sem gênero identificado</p>' : '') + (temSaida && Number(d.na_casa_agora_sem_genero) > 0 ? '<p class="b-nota">+ ' + fmt(d.na_casa_agora_sem_genero) + ' na casa sem gênero identificado (entram no total, não nas colunas)</p>' : '') + '</div>' : '') +
     (perm.contagem ? htmlOrigem(d, perm) : '') +
     (perm.contagem && (listaNomes > 0 || portaNomes > 0) ? '<div class="card-outline"><p class="b-st">Lista</p><table class="b-table">' +
       (listaNomes > 0 ? '<tr><td>Nomes na lista</td><td class="n">' + fmt(listaNomes) + '</td></tr>' + htmlListaGenero(d) +
