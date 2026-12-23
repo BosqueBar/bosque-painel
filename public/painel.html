@@ -248,6 +248,8 @@ function renderizar(d, hoje, noite, aoVivo, proxima) {
   const pctFem = totalGenero ? Math.round((feminino / totalGenero) * 100) : 0;
   const pctMasc = totalGenero ? (100 - pctFem) : 0;
   const listaNomes = Number(d.lista_convidados) || 0, listaEntraram = Number(d.lista_entraram) || 0;
+  const portaNomes = Number(d.origem_sistema_porta_lista_nomes) || 0, portaListaEntraram = Number(d.origem_sistema_porta_lista) || 0;
+  const pctConversaoPorta = portaNomes ? (Math.round((portaListaEntraram / portaNomes) * 1000) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '0,0';
   const pctConversaoLista = listaNomes ? (Math.round((listaEntraram / listaNomes) * 1000) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '0,0';
   const cvF = Number(d.cortesia_validada_feminino) || 0, cvM = Number(d.cortesia_validada_masculino) || 0, cvS = Number(d.cortesia_validada_sem_genero) || 0;
 
@@ -298,10 +300,15 @@ function renderizar(d, hoje, noite, aoVivo, proxima) {
       '<tr><td>Falta entrar (antecipado)</td><td class="n">' + fmt(d.falta_entrar_antecipado_feminino) + '</td><td class="n">' + fmt(d.falta_entrar_antecipado_masculino) + '</td></tr></table>' +
       (cvS ? '<p class="b-nota">+ ' + fmt(cvS) + ' cortesia sem gênero identificado</p>' : '') + '</div>' : '') +
     (perm.contagem ? htmlOrigem(d, perm) : '') +
-    (perm.contagem && listaNomes > 0 ? '<div class="card-outline"><p class="b-st">Lista</p><table class="b-table">' +
-      '<tr><td>Nomes na lista</td><td class="n">' + fmt(listaNomes) + '</td></tr>' + htmlListaGenero(d) +
+    (perm.contagem && (listaNomes > 0 || portaNomes > 0) ? '<div class="card-outline"><p class="b-st">Lista</p><table class="b-table">' +
+      (listaNomes > 0 ? '<tr><td>Nomes na lista</td><td class="n">' + fmt(listaNomes) + '</td></tr>' + htmlListaGenero(d) +
       '<tr><td>Entraram</td><td class="n">' + fmt(listaEntraram) + '</td></tr>' +
-      '<tr><td>Conversão</td><td class="n"><strong>' + pctConversaoLista + '%</strong></td></tr></table></div>' : '') +
+      '<tr><td>Conversão</td><td class="n"><strong>' + pctConversaoLista + '%</strong></td></tr>' : '') +
+      (portaNomes > 0 ? '<tr><td>Lista da porta · nomes</td><td class="n">' + fmt(portaNomes) + '</td></tr>' +
+      '<tr><td>Lista da porta · entraram</td><td class="n">' + fmt(portaListaEntraram) + '</td></tr>' +
+      '<tr><td>Lista da porta · conversão</td><td class="n"><strong>' + pctConversaoPorta + '%</strong></td></tr>' : '') +
+      (listaNomes > 0 && portaNomes > 0 ? '<tr><td>Total (UGO + porta) · entraram</td><td class="n"><strong>' + fmt(listaEntraram + portaListaEntraram) + ' de ' + fmt(listaNomes + portaNomes) + '</strong></td></tr>' : '') +
+      '</table></div>' : '') +
     graficos;
 }
 

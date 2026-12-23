@@ -110,7 +110,9 @@ async function entradasSoDaPorta(db, dia) {
     const todas = async (tabela, f) => { const r = []; for (let off = 0, i = 0; i < 30; i++, off += 1000) { const p = await db.sel(tabela, Object.assign({ order: 'id.asc', limit: 1000, offset: off }, f)); r.push(...(p || [])); if (!p || p.length < 1000) break; } return r; };
     const ents = await todas('pp_entradas', { select: 'id,pessoa_id,tipo', noite_id: 'in.(' + ids + ')', desfeita_em: 'is.null' });
     const pagos = new Set((await todas('pp_pagamentos', { select: 'id,pessoa_id', noite_id: 'in.(' + ids + ')' })).map((x) => x.pessoa_id));
-    const r = { total: 0, f: 0, m: 0, lista: 0, cortesia: 0, contador: 0 };
+    const r = { total: 0, f: 0, m: 0, lista: 0, cortesia: 0, contador: 0, nomes_lista: 0 };
+    const manuais = await todas('pp_pessoas', { select: 'id,origem', noite_id: 'in.(' + ids + ')', fonte: 'eq.manual' }); // nomes da lista subida à mão na porta (sem cortesia)
+    r.nomes_lista = manuais.filter((x) => x.origem !== 'cortesia').length;
     const pids = [...new Set(ents.filter((e) => e.pessoa_id).map((e) => e.pessoa_id))];
     const pessoas = new Map();
     for (let k = 0; k < pids.length; k += 150) {
@@ -176,6 +178,7 @@ export async function consolidarNoite(db, dia) {
   for (const n of FONTES) frescor[n] = f[n] ? { atualizado_em: f[n].atualizado_em, tentativa_em: f[n].tentativa_em, erro: f[n].erro || '' } : null;
   painel.fontes = frescor;
   const xp = await entradasSoDaPorta(db, dia);
+  if (xp) painel.origem_sistema_porta_lista_nomes = xp.nomes_lista;
   if (xp && xp.total) {
     painel.origem_sistema_porta = xp.total; painel.origem_sistema_porta_f = xp.f; painel.origem_sistema_porta_m = xp.m;
     painel.origem_sistema_porta_lista = xp.lista; painel.origem_sistema_porta_cortesia = xp.cortesia; painel.origem_sistema_porta_contador = xp.contador;
