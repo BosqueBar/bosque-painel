@@ -39,7 +39,7 @@ export function classificarGeneroPorNome(nome) {
 
 /* ===================== CONTAGENS (funções puras) ===================== */
 export function contarCortesiaLista(convites, dia) {
-  const r = { emitidas: 0, validadas: 0, validadas_f: 0, validadas_m: 0, validadas_sem_genero: 0, lista_convidados: 0, lista_convidados_f: 0, lista_convidados_m: 0, lista_convidados_sem_genero: 0, lista_entraram: 0, lista_pagantes_entraram: 0, horas_lista: {}, origens_entradas: {} };
+  const r = { emitidas: 0, validadas: 0, validadas_f: 0, validadas_m: 0, validadas_sem_genero: 0, lista_convidados: 0, lista_convidados_f: 0, lista_convidados_m: 0, lista_convidados_sem_genero: 0, lista_entraram: 0, lista_pagantes_entraram: 0, horas_lista: {}, horas_lista_sem_marca: {}, origens_entradas: {} };
   const vistos = new Set();
   for (const c of convites || []) {
     if (String(c.inviteStatus || '').toUpperCase() !== 'APPROVED') continue;
@@ -51,7 +51,11 @@ export function contarCortesiaLista(convites, dia) {
       const gl = classificarGeneroPorNome(c.name); // gênero pelo primeiro nome (o da UGO não é confiável)
       if (gl === 'F') r.lista_convidados_f++; else if (gl === 'M') r.lista_convidados_m++; else r.lista_convidados_sem_genero++;
     }
-    if (origem === 'lista' && c.courtesy !== true && entrou) r.lista_pagantes_entraram++;
+    if (origem === 'lista' && c.courtesy !== true && entrou) {
+      r.lista_pagantes_entraram++;
+      const hh = horaDaNoite(c.checkInAt, dia); // horário real da catraca de quem entrou pela lista sem a marca de cortesia
+      if (hh) r.horas_lista_sem_marca[hh] = (r.horas_lista_sem_marca[hh] || 0) + 1;
+    }
     if (origem === 'lista' && c.courtesy === true) {
       r.emitidas++;
       if (!entrou) continue;

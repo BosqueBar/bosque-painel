@@ -11,6 +11,16 @@ function somarMapas(...mapas) {
   for (const m of mapas) for (const h of Object.keys(m || {})) r[h] = (r[h] || 0) + (Number(m[h]) || 0);
   return r;
 }
+function proporcionalPorHora(mapa, alvo) {
+  const ks = Object.keys(mapa || {}), tot = ks.reduce((a, k) => a + (Number(mapa[k]) || 0), 0);
+  if (!tot || !(alvo > 0)) return {};
+  const a = Math.min(alvo, tot), r = {}, resto = [];
+  let usado = 0;
+  for (const k of ks) { const v = (Number(mapa[k]) || 0) * a / tot; r[k] = Math.floor(v); usado += r[k]; resto.push([k, v - r[k]]); }
+  resto.sort((x, y) => y[1] - x[1]);
+  for (let i = 0; usado < Math.round(a) && i < resto.length; i++, usado++) r[resto[i][0]]++;
+  return r;
+}
 export function nomeEventoPadrao(dia) {
   const [a, m, d] = dia.split('-').map(Number);
   const nomes = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
@@ -66,7 +76,10 @@ export function montarConsolidado(dia, sympla, zigIng, zigBar, ugo, nomeEvento) 
     faltaAntM = Math.max(0, (s.qtd_masculino_pago || 0) - symValM);
   }
 
-  const entradasPorHora = somarMapas(z.entradas_por_hora, u.horas_lista, u.horas_sympla);
+  // Cortesia de lista sem a marca da UGO: tem horário da catraca, mas está misturada com quem pagou na porta (que a Zig já datou).
+  // Pega a distribuição por hora dessa população e reparte só a parte que é cortesia (proporcional, arredondando sem perder ninguém).
+  const horasExtra = proporcionalPorHora(u.horas_lista_sem_marca, extraCort);
+  const entradasPorHora = somarMapas(z.entradas_por_hora, u.horas_lista, u.horas_sympla, horasExtra);
   const consumoPorHora = b.consumo_por_hora || {};
 
   return {
