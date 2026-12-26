@@ -79,7 +79,10 @@ export function montarConsolidado(dia, sympla, zigIng, zigBar, ugo, nomeEvento) 
   // Cortesia de lista sem a marca da UGO: tem horário da catraca, mas está misturada com quem pagou na porta (que a Zig já datou).
   // Pega a distribuição por hora dessa população e reparte só a parte que é cortesia (proporcional, arredondando sem perder ninguém).
   const horasExtra = proporcionalPorHora(u.horas_lista_sem_marca, extraCort);
-  const entradasPorHora = somarMapas(z.entradas_por_hora, u.horas_lista, u.horas_sympla, horasExtra);
+  // Sympla: o horário do check-in vem da própria API (paga e cortesia). Se ela já viu tantos check-ins quanto a UGO, vale o dela; senão o da UGO (não soma os dois: é a mesma gente).
+  const somaMapa = (m) => Object.keys(m || {}).reduce((a, k) => a + (Number(m[k]) || 0), 0);
+  const horasSympla = somaMapa(s.horas_checkin) >= somaMapa(u.horas_sympla) ? (s.horas_checkin || {}) : (u.horas_sympla || {});
+  const entradasPorHora = somarMapas(z.entradas_por_hora, u.horas_lista, horasSympla, horasExtra);
   const consumoPorHora = b.consumo_por_hora || {};
 
   return {

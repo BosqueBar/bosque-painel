@@ -5,7 +5,7 @@
 //  - VALOR: vem dos PEDIDOS (soma de order_total_net_value dos APPROVED). A rota de participantes deixa de listar alguns
 //    ingressos pagos que não entraram (05/11: R$ 1.580); os pedidos batem com o "Total a receber" do portal (R$ 52.540).
 //  - E-mails dos compradores só servem para cruzar com a UGO; aqui ficam apenas como HASH (nunca em texto).
-import { buscarJson, sha256 } from '../util.js';
+import { buscarJson, sha256, horaDaNoite } from '../util.js';
 
 const BASE = 'https://api.sympla.com.br/public/v1.5.1';
 const BASE160 = 'https://api.sympla.com.br/public/v1.6.0';
@@ -113,6 +113,15 @@ async function todasPaginas(url, token, info, v160) {
 }
 
 // Devolve os números da noite `dia` (YYYY-MM-DD) ou { semEvento: true }.
+// Data/hora do check-in que a Sympla informa por participante, em horário de Brasília ("AAAA-MM-DD HH:MM:SS"; se vier com fuso, converte).
+function dataCheckinBR(p) {
+  const c = p && p.checkin;
+  const raw = c && (c.check_in_date || c.checkin_date || c.check_in_at || c.date);
+  if (!raw) return '';
+  const t = String(raw).trim();
+  if (/(Z|[+-]\d\d:?\d\d)$/.test(t) && /^\d{4}-\d{2}-\d{2}[T ]\d/.test(t)) { const d = new Date(t); if (!isNaN(d)) return new Date(d.getTime() - 3 * 3600000).toISOString().slice(0, 19); }
+  return t;
+}
 export async function coletarSympla(env, db, dia) {
   const token = env.SYMPLA_TOKEN;
   if (!token) throw new Error('falta a variável SYMPLA_TOKEN');
@@ -145,10 +154,17 @@ export async function coletarSympla(env, db, dia) {
   const hashPagos = [], hashCortesia = [], hashSemLista = [];
   let mediaIngPedido = 0, idsPedidos = [];
   const numerosIng = part.map((p) => String(p.ticket_number || p.id || '')).filter(Boolean);
+  const horasCheckin = {}; let formatoCheckin = '', camposCheckin = [];
   const lotesAnt = {}; // por nome do ingresso: vendidos, entraram (check-in pela API) e valor
 
   for (const p of part) {
     const fezCheckin = !!(p.checkin && p.checkin.check_in);
+    if (fezCheckin) {
+      const dt = dataCheckinBR(p), hh = horaDaNoite(dt, dia);
+      if (hh) horasCheckin[hh] = (horasCheckin[hh] || 0) + 1;
+      if (!formatoCheckin && dt) formatoCheckin = dt.replace(/\d/g, '9'); // só o formato, nunca o dado
+      if (!camposCheckin.length && p.checkin) camposCheckin = Object.keys(p.checkin).slice(0, 12);
+    }
     const eCortesia = Number(p.ticket_sale_price) === 0 || (p.ticket_name && String(p.ticket_name).toLowerCase().includes('cortesia'));
     const email = String(p.email || '').trim().toLowerCase();
     if (email) (eCortesia ? hashCortesia : hashPagos).push(await sha256(email));
@@ -246,6 +262,7 @@ export async function coletarSympla(env, db, dia) {
     valor_vendas_liquido: Math.round(valorLiquido * 100) / 100, valor_origem: valorOrigem, aviso,
     quantidade_venda_sympla: part.length, participantes_brutos: todosPart.length, pedidos_na_api: Array.isArray(pedidos) ? pedidos.length : null, pedidos_campos: pedidosCampos, paginacao_participantes: infoPag, faltantes, ingressos_nos_pedidos: ingressosNosPedidos, status_nao_aprovados: naoAprovados,
     checkin_realizados: checkinRealizados, checkin_restantes: checkinRestantes,
+    horas_checkin: horasCheckin, checkin_data_formato: formatoCheckin, checkin_campos: camposCheckin,
     cortesia_validada: cortesiaValidada, cortesia_validada_feminino: cortesiaValidadaF, cortesia_validada_masculino: cortesiaValidadaM,
     falta_entrar_feminino: faltaF, falta_entrar_masculino: faltaM,
     pct_feminino: totalGenero ? Math.round((qtdF / totalGenero) * 100) : null,
