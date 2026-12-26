@@ -430,8 +430,9 @@ async function admin(request, url, env, db, p) {
   if (rota === 'reler-fontes' && request.method === 'POST') { // "Ler as fontes agora": relê a noite exibida (todas as fontes) e as duas noites anteriores (bar e porta), respeitando "conferido"
     const cal = await calendarioDb(db);
     const { hoje, agora } = await noiteAtual(db);
-    const alvo = hoje || agora;
-    const dias = [alvo].concat(noitesAnteriores(agoraBR().dia, cal, 2).filter((d) => d !== alvo));
+    const escolhida = DATA.test(String((b && b.noite) || '')) ? b.noite : null; // noite escolhida na Saúde: relê todas as fontes dela (se não estiver conferida)
+    const alvo = escolhida || hoje || agora;
+    const dias = escolhida ? [alvo] : [alvo].concat(noitesAnteriores(agoraBR().dia, cal, 2).filter((d) => d !== alvo));
     const resumo = {};
     for (const d of dias) {
       const conf = await lerConferido(db, d);

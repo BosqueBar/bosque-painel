@@ -659,9 +659,9 @@ async function carregarConferencia() {
 async function relerFontes() {
   const box = document.getElementById('res-reler'); box.textContent = 'Lendo… (pode levar até um minuto)';
   try {
-    const r = await chamar('POST', '/api/admin/reler-fontes', {});
+    const sel = document.getElementById('sa-noite'); const r = await chamar('POST', '/api/admin/reler-fontes', sel && sel.value ? { noite: sel.value } : {});
     box.innerHTML = 'Pronto: ' + Object.keys(r.noites || {}).map(function (d) { return dataBR(d) + ' (' + esc(r.noites[d]) + ')'; }).join(', ') + '. Atualizando…';
-    setTimeout(abaSaude, 1200);
+    setTimeout(function () { abaSaude(sel && sel.value ? sel.value : undefined); }, 1200);
   } catch (e) { box.innerHTML = '<span style="color:#B3261E">' + esc(e.message || 'Falhou.') + '</span>'; }
 }
 async function enviarPlanilha(dias) {
