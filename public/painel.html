@@ -260,7 +260,6 @@ function renderizar(d, hoje, noite, aoVivo, proxima) {
   const mapaEntradas = perm.contagem ? parseMapaHora(d.entradas_por_hora) : null;
   const mapaConsumo = perm.bar ? parseMapaHora(d.consumo_por_hora) : null;
   const graficos = (mapaEntradas ? htmlGrafico('Horário de entrada', mapaEntradas, '#2B4E2F', '#1B3A1E', 'qtd') : '') +
-    (mapaEntradas && Number(d.entradas_sem_horario) > 0 ? '<p class="b-nota" style="margin:-6px 0 12px">+ ' + fmt(d.entradas_sem_horario) + ' entradas sem horário registrado (cortesia e check-in que a UGO não datou); por isso o total do gráfico é menor que o "Na casa" do topo.</p>' : '') +
     (mapaConsumo ? htmlGrafico('Consumo do bar por hora', mapaConsumo, '#B98A2E', '#8A6420', 'moeda') : '');
 
   function horaBR(iso) { try { var t = new Date(iso); if (isNaN(t)) return String(iso).slice(11, 16); return t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }); } catch (e) { return String(iso).slice(11, 16); } }
