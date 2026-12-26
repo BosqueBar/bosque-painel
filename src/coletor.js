@@ -186,6 +186,7 @@ export async function consolidarNoite(db, dia) {
     painel.pessoas_na_casa = (painel.pessoas_na_casa || 0) + xp.total;
     painel.na_casa_feminino = (painel.na_casa_feminino || 0) + xp.f; painel.na_casa_masculino = (painel.na_casa_masculino || 0) + xp.m;
   }
+  try { const somaH = Object.values(painel.entradas_por_hora || {}).reduce((a, v) => a + (Number(v) || 0), 0); painel.entradas_sem_horario = Math.max(0, (painel.pessoas_na_casa || 0) - somaH); } catch (e) { /* sem conferência de horário */ }
   try { await aplicarSaidas(db, dia, painel, d('ugo')); } catch (e) { /* sem saídas */ }
   // correção manual da bilheteria (estorno etc.): a Annie informa o total certo na administração; a porta fica com a diferença para a Sympla
   try {

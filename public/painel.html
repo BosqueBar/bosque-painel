@@ -253,13 +253,14 @@ function renderizar(d, hoje, noite, aoVivo, proxima) {
   const pctConversaoLista = listaNomes ? (Math.round((listaEntraram / listaNomes) * 1000) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '0,0';
   const cvF = Number(d.cortesia_validada_feminino) || 0, cvM = Number(d.cortesia_validada_masculino) || 0, cvS = Number(d.cortesia_validada_sem_genero) || 0;
 
-  const cardBilheteria = '<div class="card"><p class="label">Bilheteria</p><p class="b-val">' + fmtMoeda(d.bilheteria_total) + '</p><p class="b-tm">Ticket médio <b>' + fmtMoeda(d.ticket_medio_bilheteria) + '</b><span>por pessoa na casa</span></p></div>';
-  const cardBar = '<div class="card"><p class="label">Bar</p><p class="b-val">' + fmtMoeda(d.faturamento_bar_recebido) + '</p><p class="b-tm">Ticket médio <b>' + fmtMoeda(d.ticket_medio_bar) + '</b><span>por pessoa na casa</span></p></div>';
+  const cardBilheteria = '<div class="card"><p class="label">Bilheteria</p><p class="b-val">' + fmtMoeda(d.bilheteria_total) + '</p><p class="b-tm">Ticket médio <b>' + (d.ticket_medio_bilheteria == null ? '—' : fmtMoeda(d.ticket_medio_bilheteria)) + '</b><span>por pessoa na casa</span></p></div>';
+  const cardBar = '<div class="card"><p class="label">Bar</p><p class="b-val">' + fmtMoeda(d.faturamento_bar_recebido) + '</p><p class="b-tm">Ticket médio <b>' + (d.ticket_medio_bar == null ? '—' : fmtMoeda(d.ticket_medio_bar)) + '</b><span>por pessoa na casa</span></p></div>';
   const dinheiro = (perm.bilheteria && perm.bar) ? '<div class="grid-2">' + cardBilheteria + cardBar + '</div>' : (perm.bilheteria ? cardBilheteria : (perm.bar ? cardBar : ''));
 
   const mapaEntradas = perm.contagem ? parseMapaHora(d.entradas_por_hora) : null;
   const mapaConsumo = perm.bar ? parseMapaHora(d.consumo_por_hora) : null;
   const graficos = (mapaEntradas ? htmlGrafico('Horário de entrada', mapaEntradas, '#2B4E2F', '#1B3A1E', 'qtd') : '') +
+    (mapaEntradas && Number(d.entradas_sem_horario) > 0 ? '<p class="b-nota" style="margin:-6px 0 12px">+ ' + fmt(d.entradas_sem_horario) + ' entradas sem horário registrado (cortesia e check-in que a UGO não datou); por isso o total do gráfico é menor que o "Na casa" do topo.</p>' : '') +
     (mapaConsumo ? htmlGrafico('Consumo do bar por hora', mapaConsumo, '#B98A2E', '#8A6420', 'moeda') : '');
 
   function horaBR(iso) { try { var t = new Date(iso); if (isNaN(t)) return String(iso).slice(11, 16); return t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }); } catch (e) { return String(iso).slice(11, 16); } }
