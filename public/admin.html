@@ -537,6 +537,7 @@ async function abaSaude(noiteEsc) {
     '<p style="font-size:13px;margin:10px 0 0">Ver outra noite: <input type="date" id="sa-noite" value="' + esc(j.noite) + '"> <button class="bt sec" id="bt-sa-noite">Ver</button></p>' + (j.checkin ? '<p style="font-size:13px;margin:10px 0 0"><b>Check-in da Sympla que não passou na UGO (manual) em ' + dataBR(j.noite) + ': ' + j.checkin.so_sympla + '</b><br><span style="color:var(--text-muted);font-size:12px">Sympla marcou ' + j.checkin.sympla_api + ' ingressos pagos como entrados; a UGO leu ' + j.checkin.ugo + ' deles (cruzando pelo e-mail). Só ingressos pagos, sem cortesia.' + (j.checkin.ugo_com_erro ? ' <span style="color:#B3261E">A UGO está com falha, então este número está inflado.</span>' : '') + '</span></p>' : '') +
     '<button class="bt sec" id="bt-reler" style="margin-top:12px">Ler as fontes agora</button><div id="res-reler" style="font-size:13px;margin-top:8px"></div>' +
     '<button class="bt sec" id="bt-fut" style="margin-top:12px">Ler eventos futuros agora</button><div id="res-fut" style="font-size:13px;margin-top:8px"></div>' +
+    '<button class="bt sec" id="bt-bonus" style="margin-top:12px">Completar o bônus do bar das noites de dezembro</button><div id="res-bonus" style="font-size:13px;margin-top:8px"></div>' +
     '<button class="bt sec" id="bt-ip" style="margin-top:12px">Ver meu IP agora</button><div id="res-ip" style="font-size:13px;margin-top:8px"></div>' +
     '<p style="font-size:12px;color:var(--text-muted);margin:10px 0 0">Durante o evento, a fonte fica "atrasada" se passar de 3 minutos sem ler (antes da abertura, a leitura é a cada 30 minutos). Se a Zig aparecer em falha na segunda, é só colar o token novo.</p></div>' + cartaoSympla(j.noite) + cartaoPlanilha(j.exportacao) + '<div class="card" style="margin-top:12px" id="cartao-conf"><p class="b-st">Conferido nos sistemas</p><p style="font-size:13px;color:var(--text-muted);margin:0">Carregando…</p></div>';
   document.getElementById('bt-sa-noite').onclick = function () { const v = document.getElementById('sa-noite').value; if (v) abaSaude(v); };
@@ -548,6 +549,23 @@ async function abaSaude(noiteEsc) {
     enviarPlanilha(dias);
   };
   document.getElementById('bt-reler').onclick = relerFontes;
+  document.getElementById('bt-bonus').onclick = async function () {
+    const box = document.getElementById('res-bonus'); this.disabled = true; box.textContent = 'Procurando as noites…';
+    try {
+      const l = await chamar('GET', '/api/admin/bonus-bar-pendentes'), linhas = [];
+      if (!l.noites.length) { box.textContent = 'Nada a completar: todas as noites de dezembro já têm o bônus.'; this.disabled = false; return; }
+      for (let i = 0; i < l.noites.length; i++) {
+        const d = l.noites[i]; box.innerHTML = linhas.join('<br>') + (linhas.length ? '<br>' : '') + 'Lendo ' + dataBR(d) + ' (' + (i + 1) + ' de ' + l.noites.length + ')…';
+        try {
+          const r = await chamar('POST', '/api/admin/bonus-bar-completar', { dia: d });
+          const dif = r.recebido_guardado !== null && r.recebido_guardado !== undefined && r.recebido_zig_agora !== undefined && Math.abs(r.recebido_zig_agora - r.recebido_guardado) > 1;
+          linhas.push(dataBR(d) + ': ' + (r.resultado ? esc(r.resultado) : 'bônus R$ ' + Math.round(r.bonus).toLocaleString('pt-BR')) + (dif ? ' <span style="color:#B3261E">(a Zig hoje informa recebido diferente do guardado: não alterei)</span>' : ''));
+        } catch (e) { linhas.push(dataBR(d) + ': <span style="color:#B3261E">' + esc(e.message || 'falhou') + '</span>'); }
+      }
+      box.innerHTML = linhas.join('<br>');
+    } catch (e) { box.innerHTML = '<span style="color:#B3261E">' + esc(e.message || 'Falhou.') + '</span>'; }
+    this.disabled = false;
+  };
   document.getElementById('bt-fut').onclick = async function () {
     const box = document.getElementById('res-fut'); box.textContent = 'Lendo… (pode levar até um minuto)';
     try {

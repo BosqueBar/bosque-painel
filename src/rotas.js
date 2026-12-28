@@ -1,12 +1,13 @@
 // Rotas da tela e da administração (acesso por pessoa). Respostas em JSON; nada de dado pessoal em log.
 import { MODELOS, ehSocio, ehAdmin, novaChaveLink, hashLink, pinAleatorio, pinValido, hashPin, conferePin, criarCookie, cookieSair,
-  pessoaDaSessao, podeVerNoite, permissoes, filtrarPainel, guardarTokenZig, guardarTokenIngresso, guardarLink, lerLink, marcarProvisorio, ehProvisorio, PROV, aguardaTroca, lerTokens, DIAS_TOKEN, rotuloAparelho } from './auth.js';
+  pessoaDaSessao, podeVerNoite, permissoes, filtrarPainel, guardarTokenZig, guardarTokenIngresso, guardarLink, lerLink, marcarProvisorio, ehProvisorio, PROV, aguardaTroca, lerTokens, DIAS_TOKEN, rotuloAparelho, envComTokens } from './auth.js';
 import { agoraBR, decidirModo, calendarioDb } from './coletor.js';
 import { somarDias, diaSemana } from './util.js';
 import { converterLinha } from './historico.js';
 import { noitesParaRefazer, noitesAnteriores, lerConferido, enviarParaPlanilha, exportarConfigurado } from './exportar.js';
 import { eventosDaData, eventosAbertosCache, idsGuardados, eventoPorId, varreduraSympla } from './fontes/sympla.js';
 import { coletarNoite, consolidarNoite, rodarFuturas } from './coletor.js';
+import { coletarZigBar } from './fontes/zig_bar.js';
 
 const json = (obj, status, extra) => new Response(JSON.stringify(obj), {
   status: status || 200,
@@ -420,6 +421,25 @@ async function admin(request, url, env, db, p) {
     } catch (e) { r.erro_ugo = String((e && e.message) || e).slice(0, 120); }
     r.hora = new Date().toISOString();
     return json(r);
+  }
+  // Preenche só o bônus de bebida das noites já gravadas (dezembro em diante). Não muda nenhum outro número do bar, nem em noite conferida.
+  if (rota === 'bonus-bar-pendentes' && request.method === 'GET') {
+    const ate = somarDias(agoraBR().dia, -1);
+    const linhas = (await db.sel('pt_painel', { select: 'noite,dados', noite: 'gte.2026-12-01', order: 'noite.asc', limit: 100 })) || [];
+    return json({ noites: linhas.filter((l) => l.noite <= ate && l.dados && (l.dados.faturamento_bar_recebido || 0) > 0 && (l.dados.bonus_bar === null || l.dados.bonus_bar === undefined)).map((l) => l.noite) });
+  }
+  if (rota === 'bonus-bar-completar' && request.method === 'POST') {
+    const dia = String((b && b.dia) || '');
+    if (!DATA.test(dia) || dia > somarDias(agoraBR().dia, -1)) return json({ erro: 'Escolha uma noite que já terminou.' }, 400);
+    const r = await coletarZigBar(await envComTokens(env, db), dia);
+    if (r.semVendas) return json({ ok: true, dia, resultado: 'a Zig não trouxe vendas dessa noite' });
+    const bonus = Number(r.bonus_bar) || 0;
+    const f = await db.sel('pt_fontes', { noite: 'eq.' + dia, fonte: 'eq.zig_bar' });
+    if (f && f[0]) await db.ins('pt_fontes', [{ noite: dia, fonte: 'zig_bar', dados: Object.assign({}, f[0].dados || {}, { bonus_bar: bonus }), erro: f[0].erro || '', tentativa_em: f[0].tentativa_em, atualizado_em: f[0].atualizado_em }], { upsert: true, conflito: 'noite,fonte' });
+    const pn = await db.sel('pt_painel', { select: 'noite,dados,atualizado_em', noite: 'eq.' + dia });
+    if (pn && pn[0]) await db.ins('pt_painel', [{ noite: dia, dados: Object.assign({}, pn[0].dados || {}, { bonus_bar: bonus }), atualizado_em: pn[0].atualizado_em }], { upsert: true, conflito: 'noite' });
+    const guardado = pn && pn[0] && pn[0].dados ? Number(pn[0].dados.faturamento_bar_recebido) || 0 : null;
+    return json({ ok: true, dia, bonus, recebido_zig_agora: r.total_recebimentos_bar, recebido_guardado: guardado });
   }
   if (rota === 'ler-futuras' && request.method === 'POST') { // "Ler eventos futuros agora": roda a leitura das noites distantes e mostra o resultado (ou o erro) de cada uma
     const r = await rodarFuturas(env, db);
