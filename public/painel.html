@@ -309,7 +309,8 @@ function renderizar(d, hoje, noite, aoVivo, proxima) {
       '<tr><td>Lista da porta · conversão</td><td class="n"><strong>' + pctConversaoPorta + '%</strong></td></tr>' : '') +
       (listaNomes > 0 && portaNomes > 0 ? '<tr><td>Total (UGO + porta) · entraram</td><td class="n"><strong>' + fmt(listaEntraram + portaListaEntraram) + ' de ' + fmt(listaNomes + portaNomes) + '</strong></td></tr>' : '') +
       '</table></div>' : '') +
-    graficos;
+    graficos +
+    htmlBonusBar(d, perm);
 }
 
 // ---- de onde veio cada pessoa que entrou ----
@@ -397,6 +398,19 @@ function htmlGrafico(titulo, mapa, cor, corPico, tipo) {
 }
 
 function fmt(n) { return (Number(n) || 0).toLocaleString('pt-BR'); }
+function htmlBonusBar(d, perm) {
+  if (!perm.bar || d.bonus_bar === null || d.bonus_bar === undefined) return '';
+  const venda = Number(d.faturamento_bar_recebido) || 0, bonus = Number(d.bonus_bar) || 0, total = venda + bonus;
+  if (total <= 0) return '';
+  const pb = Math.round(bonus / total * 1000) / 10, pv = Math.round((100 - pb) * 10) / 10;
+  const pc = function (n) { return String(n.toFixed(1)).replace('.', ','); };
+  return '<div class="card-outline"><p class="b-st">Bar · venda e bônus</p>' +
+    '<div style="display:flex;gap:12px"><div style="flex:1;min-width:0"><p class="label" style="margin:0">Venda do bar</p><p class="b-val" style="margin:2px 0 0">' + fmtMoeda(venda) + '</p><p class="b-nota" style="margin:2px 0 0">recebido, com gorjeta</p></div>' +
+    '<div style="flex:1;min-width:0"><p class="label" style="margin:0">Bônus de bebida</p><p class="b-val" style="margin:2px 0 0;color:#8A6420">' + fmtMoeda(bonus) + '</p><p class="b-nota" style="margin:2px 0 0">consumo pago com bônus</p></div></div>' +
+    '<div style="margin-top:14px"><div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--border)"><div style="width:' + pv + '%;background:#2B4E2F"></div><div style="width:' + pb + '%;background:#B98A2E"></div></div>' +
+    '<div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px"><span>Venda ' + pc(pv) + '%</span><span style="font-weight:600;color:#8A6420">Bônus ' + pc(pb) + '%</span></div></div>' +
+    '<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;display:flex;justify-content:space-between;font-size:13px"><span>Consumo total do bar</span><b>' + fmtMoeda(total) + '</b></div></div>';
+}
 function fmtMoeda(n) {
   return 'R$ ' + (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 }

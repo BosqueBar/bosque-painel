@@ -109,6 +109,7 @@ export function montarConsolidado(dia, sympla, zigIng, zigBar, ugo, nomeEvento) 
     quantidade_cortesia_validada_porta: (z.cortesia_validada_feminino || 0) + (z.cortesia_validada_masculino || 0),
     faturamento_bar: b.faturamento_bar || 0,
     faturamento_bar_recebido: b.total_recebimentos_bar || 0,
+    bonus_bar: b.bonus_bar !== undefined ? b.bonus_bar : null, // null = noite lida antes de existir esta leitura
     cortesias_total: (s.cortesias || 0) + (z.cortesias || 0),
     cortesia_validada_feminino: cortValF,
     cortesia_validada_masculino: cortValM,

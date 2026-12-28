@@ -67,10 +67,10 @@ export async function coletarZigBar(env, dia) {
     if (it.type === 'Tip') gorjeta += valorItem(it);
     if (it.type !== 'Entrance') vendas += valorItem(it);
   }
-  let recebido = 0;
+  let recebido = 0, bonus = 0;
   for (const f of fatur) {
     const m = String(f.paymentName || '').toUpperCase();
-    if (m.includes('BONUS') || m.includes('BÔNUS') || m.includes('BÃNUS')) continue;
+    if (m.includes('BONUS') || m.includes('BÔNUS') || m.includes('BÃNUS')) { bonus += (f.value || 0) / 100; continue; } // bônus de bebida: não entra no recebido
     recebido += (f.value || 0) / 100;
   }
   if (!BAR_INCLUI_GORJETA) recebido = Math.max(0, recebido - gorjeta);
@@ -88,5 +88,5 @@ export async function coletarZigBar(env, dia) {
   for (const h of Object.keys(porHora)) consumo[h] = Math.round(porHora[h] * fator);
 
   const r2 = (n) => Math.round(n * 100) / 100;
-  return { dia, faturamento_bar: r2(vendas), total_recebimentos_bar: r2(recebido), gorjeta_bar: r2(gorjeta), consumo_por_hora: consumo, itens_saida: saidas.length, linhas_faturamento: fatur.length };
+  return { dia, faturamento_bar: r2(vendas), total_recebimentos_bar: r2(recebido), gorjeta_bar: r2(gorjeta), bonus_bar: r2(bonus), consumo_por_hora: consumo, itens_saida: saidas.length, linhas_faturamento: fatur.length };
 }

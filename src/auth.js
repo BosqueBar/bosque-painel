@@ -111,7 +111,7 @@ const CAMPOS_CONTAGEM = ['pessoas_na_casa', 'entradas_total', 'saidas_total', 's
   'origem_sympla_pago', 'origem_porta_pago', 'origem_lista_paga', 'origem_cortesia_sympla', 'origem_cortesia_porta', 'origem_cortesia_lista', 'origem_sistema_porta', 'origem_sistema_porta_lista', 'origem_sistema_porta_lista_nomes', 'origem_sistema_porta_cortesia', 'origem_sistema_porta_contador'];
 const CAMPOS_BILHETERIA = ['bilheteria_total', 'bilheteria_sympla', 'bilheteria_porta', 'quantidade_venda_sympla', 'quantidade_checkin_sympla',
   'quantidade_venda_porta', 'quantidade_checkin_porta', 'cortesia_validada_total', 'ticket_medio_bilheteria', 'porta_lotes', 'antecipado_lotes', 'venda_sympla_estimada', 'venda_sympla_fonte'];
-const CAMPOS_BAR = ['faturamento_bar', 'faturamento_bar_recebido', 'consumo_por_hora', 'ticket_medio_bar'];
+const CAMPOS_BAR = ['faturamento_bar', 'faturamento_bar_recebido', 'consumo_por_hora', 'ticket_medio_bar', 'bonus_bar'];
 
 export function filtrarPainel(d, perm) {
   if (!d) return null;
